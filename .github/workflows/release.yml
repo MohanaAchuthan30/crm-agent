@@ -3,10 +3,16 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Stable release tag, e.g. v1.2.0'
+        required: true
+        type: string
 permissions:
   contents: write
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 jobs:
   release:
@@ -23,7 +29,7 @@ jobs:
           node -v
       - name: Verify release version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: python3 crm-agent/tests/build_release.py --verify-tag "$TAG"
       - name: Lint PHP and JavaScript
         run: |
@@ -43,11 +49,21 @@ jobs:
           node crm-agent/tests/captcha119.test.js
       - name: Build runtime-only package
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: python3 crm-agent/tests/build_release.py --verify-tag "$TAG" --output dist
       - name: Publish immutable-by-policy release asset
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
-          gh release create "$TAG" "dist/crm-agent-${TAG}-standalone.zip" --verify-tag --latest --title "CRM Agent ${TAG}" --generate-notes
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            status=0
+            git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null || status=$?
+            if [ "$status" -ne 2 ]; then
+              echo "Tag already exists or tag lookup failed; refusing to publish."
+              exit 1
+            fi
+            gh release create "$TAG" "dist/crm-agent-${TAG}-standalone.zip" --target "$GITHUB_SHA" --latest --title "CRM Agent ${TAG}" --generate-notes
+          else
+            gh release create "$TAG" "dist/crm-agent-${TAG}-standalone.zip" --verify-tag --latest --title "CRM Agent ${TAG}" --generate-notes
+          fi
