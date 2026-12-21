@@ -1,0 +1,44 @@
+CRM Agent 1.1.3 — Conversational AI Edition
+Upgrade baseline: 1.1.2 standalone.
+
+INSTALLATION
+Back up WordPress database, files and existing CRM settings. On staging, upload
+this ZIP via Plugins > Add New > Upload Plugin and replace the installed CRM
+Agent plugin in place. Do not uninstall. Clear page caches and browser cache.
+No schema migration is introduced. Existing shortcode [crm_agent], Elementor
+widget identifiers, Gutenberg block and WordPress widget remain supported.
+
+CHAT
+The composer is visible immediately. The first message requires privacy consent;
+there is no separate Start private session button. The session is created on the
+first consented interaction. The public page keeps one CRM panel visible even
+if multiple widgets are placed; inline consultation/lead/tracking panels take
+priority at initial scan over launchers. Elementor editor previews are exempt.
+Remove redundant widget placements manually if their parent sections leave gaps.
+The plugin does not edit Elementor or other page content.
+Use Discuss my requirements to collect business name, requirements and budget
+in chat. The customer selects approved catalogue services and may check an
+estimate before saving. Email OTP is requested when saving an identified enquiry
+or retrieving private quotations/projects, not before ordinary consultation.
+Name/phone capture is not fully conversational in this release.
+
+AI SETUP
+CRM Agent > AI & integrations > AI providers. Select Groq or Google Gemini.
+Get your own key from https://console.groq.com/keys or
+https://aistudio.google.com/apikey respectively. Enter the exact currently
+available model ID from the provider console and save. Test saved AI connection.
+Enable external FAQ matching only after reviewing provider data-use terms and
+updating your privacy notice. Visitors must separately opt in before a question
+is sent to the external provider. Do not use sensitive customer information in
+free-tier prompts. Free-tier limits and model availability can change. No shared
+API key or guaranteed unlimited free model is supplied. Rules mode works with
+approved FAQs without a key. AI selects approved FAQ IDs; it does not generate
+unrestricted answers, automatically learn all uploaded files or provide full NLP.
+
+VALIDATION AND LIMITATIONS
+Local PHP/JS syntax checks and Chromium simulation passed. The browser used
+rendered PHP markup with WordPress stubs and mocked REST responses. It did not
+verify actual database transactions, email delivery, payment checkout, live AI,
+Elementor installation or every WordPress theme. No new independent security
+audit was performed. Earlier 1.1.2 test results are historical, not a rerun.
+Live payments remain blocked. Use staging before deploying to customers.

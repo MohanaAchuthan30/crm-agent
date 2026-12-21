@@ -1,0 +1,101 @@
+CRM Agent 1.1.9 — Audit remediation and validation
+Base: CRM Agent 1.1.8 standalone; schema version remains 1.
+Input: user-provided “CRM Agent 1.1.8 — final test report” (21 Dec 2026).
+Status: staging candidate; do not assume production certification.
+
+AUDIT FINDING / CHANGE / VERIFICATION
+1 HIGH — Email-only OTP attempt and request limits
+   Replaced shared email-only caps with session + email, separate session,
+   and aggregate IP limits. Send additionally has a combined IP/email cap.
+   Verification remains bound to the session and one-time code. OTP request
+   and verification serialize on the session row; an already changed
+   session returns 409 instead of a generic 503 during normal races.
+   Optional Cloudflare Turnstile gates OTP sending with server-side validation,
+   strict action/hostname matching and local one-use token claim. No external
+   CAPTCHA requests are made by default. Enable the service with a real
+   site key and secret before production if abuse protection is required.
+   PHP/regression harness authored; live DB concurrency test pending.
+2 HIGH — Visitors sharing reverse-proxy IP
+   Explicit IPv4/IPv6 host/CIDR allowlist; X-Forwarded-For is ignored for
+   untrusted connections. Right-to-left parsing chooses the first untrusted
+   hop; malformed or absent chains fall back to connecting IP. Start limit
+   increases from 30 to 120 per IP/hour; chat aggregate from 150 to 600,
+   OTP limits adjusted for shared addresses. Per-session caps remain.
+   Owner must enter exact proxy ranges only if their web server has not
+   restored the real client address. Untrusted headers are never auto-enabled.
+   Aggregate quotas can still throttle shared-IP users at higher volume.
+   PHP reference tests and disposable WP test authored, not executed.
+3 MEDIUM — Public text and tests
+   Standalone install ZIP includes runtime PHP and front/admin CSS/JS only.
+   Text notes, fixtures, dev tests and generator are in a separate source ZIP.
+   ZIP allowlist verified. Verify update removes the previous plugin files.
+4 MEDIUM — Expired records cleanup
+   Daily WP-Cron is registered on activation/admin upgrade, cleared on
+   deactivation; bounded deletion of expired session, OTP and limit rows
+   only. Manual cleanup uses same implementation. History is preserved.
+   Last run status saved. Host cron required if WP-Cron is disabled.
+5 MEDIUM — No personal data export or erasure
+   WordPress core's confirmed email-address privacy workflows now register
+   CRM exporter and eraser. Export is paginated, excludes secrets and
+   session tokens. Erasure requires paused widgets and test checkout; deletes
+   subject-scoped chats, requirements, gaps, events, consents, sessions, OTPs
+   and customer identity when no commercial records exist. If quotes,
+   payments or projects exist, associated identity and commercial records
+   are retained and the callback reports this. Owner reviews legal/business
+   retention obligations. Uninstall remains non-destructive; anonymous
+   histories not linked to a verified email cannot be identified by these
+   privacy tools. Existing backups require separate retention review.
+6 MEDIUM — Missing knowledge test fixtures
+   Generated 22 synthetic fixtures and a reproducible Python generator,
+   outside install ZIP. PDF text independently extracted successfully;
+   PHP parser tests pending.
+7 LOW — Hidden submenu warnings
+   Registered submenus against actual CRM parent slug; runtime WP log check
+   pending.
+8 LOW — Wrong HTTP statuses
+   Backup/download rejections explicitly 403/400/404/405/409 as appropriate;
+   normal parallel verification losers return client errors (401/409/429
+   or 400). Genuine database/service failures can still return 503.
+9 LOW — Long code lines
+   New security/privacy logic and modified OTP flows are formatted for
+   readability. Whole-plugin WordPress Coding Standards cleanup is partial;
+   pre-existing minified PHP remains to avoid broad unverified rewrites.
+
+ADDITIONAL FIX
+Encrypted CRM backup option allowlist includes saved AI profile settings,
+unassigned legacy key and new security settings (including encrypted CAPTCHA
+secret). No destructive schema migration. Existing AI still matches approved
+FAQ answers; this is not a new full-generative AI release.
+
+EXECUTED
+- 18 admin JS regression checks, 17 browser-AI regression checks, 12 new
+  CAPTCHA JS mocked-client checks: all passed (47 total).
+- All 7 JavaScript files passed Node syntax check.
+- 24 PHP files passed lexical token/delimiter checks (not PHP parser lint).
+- 33 static source wiring checks passed.
+- 22 synthetic fixture files generated. PDF verified using pdftotext.
+- Standalone and development archive CRC checks passed, runtime-only
+  standalone contents verified.
+
+PENDING / LIMITATIONS
+PHP CLI, WordPress/MySQL and usable local Chromium unavailable in this
+workspace. Neither the new PHP security tests nor database-backed WP-CLI
+regression script has been executed here. The original audit's 1.1.8
+functional/load results are historical, not tests of 1.1.9. No real provider,
+email, CAPTCHA, payment, Google API, load/endurance, upgrade, responsive UI,
+multisite or PHP 7.4 runtime validation was performed. The implementation
+reduces the reproduced flaws but does not prove the absence of other bugs.
+Distributed email abuse remains possible without bot protection; aggregate
+network caps are still deliberately finite.
+
+INSTALL / ACCEPTANCE
+1. Backup WordPress DB and CRM master encryption key; update in place on
+   staging with crm-agent-v1.1.9-standalone.zip only. Do not uninstall.
+2. CRM Agent > Security & upgrades: set trusted proxy CIDRs only if needed;
+   optionally configure Turnstile keys and enable CAPTCHA. Clear caches.
+3. Run developer tests from separate source on disposable WordPress.
+   See tests/README.txt. Reproduce two-session OTP, 35 shared-IP starts,
+   parallel same-OTP race, spoofed forwarding, scheduled cleanup, export
+   and erasure, and 4xx permission failures. Check previous records retained.
+4. Repeat external service and one-hour load tests from original audit;
+   verify staging on actual host before enabling public widgets.

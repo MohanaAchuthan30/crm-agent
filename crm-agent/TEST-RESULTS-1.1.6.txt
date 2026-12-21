@@ -1,0 +1,187 @@
+CRM Agent 1.1.6 — local test evidence (synthetic fixtures and stubs)
+No live WordPress database or external service credentials used.
+=== PHP syntax validation ===
+No syntax errors detected in ./admin.php
+No syntax errors detected in ./analytics.php
+No syntax errors detected in ./appearance116.php
+No syntax errors detected in ./brand.php
+No syntax errors detected in ./core.php
+No syntax errors detected in ./crm-agent.php
+No syntax errors detected in ./elementor.php
+No syntax errors detected in ./frontend.php
+No syntax errors detected in ./integrations.php
+No syntax errors detected in ./knowledge116.php
+No syntax errors detected in ./maintenance.php
+No syntax errors detected in ./payments.php
+No syntax errors detected in ./sources.php
+No syntax errors detected in ./tests/browser-ai.test.php
+No syntax errors detected in ./tests/free-router.test.php
+No syntax errors detected in ./tests/knowledge116.test.php
+No syntax errors detected in ./uninstall.php
+No syntax errors detected in ./workspace.php
+=== JavaScript syntax validation ===
+PASS assets/admin.js
+PASS assets/block.js
+PASS assets/front.js
+PASS assets/local-ai.js
+PASS tests/browser-ai.test.js
+=== Knowledge, archive, security, appearance and payment validation ===
+PASS archive imports all seven supported file types
+PASS archive category
+PASS CSV extracted
+PASS nested text path
+PASS original preserved
+PASS content digest
+PASS reject traversal archive
+PASS reject absolute archive
+PASS reject backslash archive
+PASS reject exec archive
+PASS reject nested archive
+PASS reject bomb archive
+PASS reject total archive
+PASS reject count archive
+PASS reject duplicate archive
+PASS reject badjson archive
+PASS reject badpdf archive
+PASS reject badencoding archive
+PASS reject empty archive
+PASS reject fakeoffice archive
+PASS reject drivepath archive
+PASS reject symlink archive
+PASS reject crc archive
+PASS active Office content rejected
+PASS real PDF text extracted
+PASS Word fallback without DOM
+PASS spreadsheet fallback without DOM
+SKIP Office extraction: DOM extension unavailable
+PASS greeting
+PASS approved FAQ paraphrase
+PASS approved catalogue pricing
+PASS unrelated query rejected
+PASS override query rejected
+PASS competitor query rejected
+PASS no invented service
+PASS ambiguous service not selected
+PASS catalogue discovery
+PASS upgrade does not call old external AI automatically
+PASS explicit provider opt-in
+PASS valid appearance fields
+PASS unsafe appearance ignored
+PASS light brand contrast
+PASS appearance stylesheet variables
+PASS per-widget overrides
+PASS Drive link accepted https://drive.google.com/drive/folders/Abc123456789
+PASS Drive link accepted https://drive.google.com/file/d/Abc123456789/view
+PASS Drive link accepted https://docs.google.com/document/d/Abc123456789/edit
+PASS invalid Drive URL rejected https://evil.example/file/d/Abc123456789
+PASS invalid Drive URL rejected http://drive.google.com/file/d/Abc123456789
+PASS invalid Drive URL rejected https://drive.google.com@evil.example/file/d/Abc123456789
+PASS invalid Drive URL rejected file:///tmp/foo
+PASS invalid Drive URL rejected https://127.0.0.1/drive/folders/Abc123456789
+PASS non-admin Drive denied
+PASS OTP number redaction
+PASS card number redaction
+PASS captured payment accepted
+PASS bad capture rejected amount
+PASS bad capture rejected currency
+PASS bad capture rejected order_id
+PASS bad capture rejected status
+PASS bad capture rejected captured
+PASS bad capture rejected amount_refunded
+PASS valid payment signature
+PASS forged payment signature rejected
+PASS approved CSV columns
+PASS reject wrong CSV headers
+PASS private data encryption round-trip
+PASS tampered ciphertext rejected
+67 checks passed
+=== Prior browser provider PHP checks ===
+PASS browser provider registered
+PASS browser mode cannot call external provider
+PASS approved answer only
+PASS last eligible answer
+PASS reject invalid or unlisted ID "0"
+PASS reject invalid or unlisted ID "31"
+PASS reject invalid or unlisted ID "32"
+PASS reject invalid or unlisted ID "999"
+PASS reject invalid or unlisted ID "1<script>"
+PASS reject invalid or unlisted ID "1 OR 1=1"
+PASS reject invalid or unlisted ID 1
+PASS reject invalid or unlisted ID []
+PASS reject invalid or unlisted ID null
+PASS oversized question excluded
+14 checks passed
+=== Prior OpenRouter free-only PHP checks ===
+PASS provider registered
+PASS free model accepted openrouter/free
+PASS free model accepted vendor/model:free
+PASS invalid or paid model rejected "openai\/gpt-4o"
+PASS invalid or paid model rejected "vendor\/model"
+PASS invalid or paid model rejected "vendor\/model:free:paid"
+PASS invalid or paid model rejected "https:\/\/evil.example"
+PASS invalid or paid model rejected ""
+PASS invalid or paid model rejected []
+PASS invalid or paid model rejected null
+PASS response parsed
+PASS fixed HTTPS endpoint
+PASS no redirects
+PASS zero price constraint
+PASS server authentication
+PASS paid model never requested
+PASS quota exhaustion fails closed
+PASS invalid response falls back
+18 checks passed
+=== Prior browser model-selection JS checks ===
+PASS unsupported browser
+PASS no model does not throw
+PASS fallback before activation
+PASS built-in availability
+PASS explicit activation
+PASS known ID
+PASS fresh model context destroyed after match
+PASS invalid result rejected "0"
+PASS invalid result rejected "99"
+PASS invalid result rejected "17 extra"
+PASS invalid result rejected "<script>"
+PASS invalid result rejected "{\"id\":17}"
+PASS invalid result rejected {}
+PASS invalid result rejected "1e1"
+PASS logout clears model
+PASS reset fallback
+PASS download failure fallback
+17 checks passed
+=== Chromium synthetic frontend flow ===
+PASS duplicate widgets hidden
+PASS chat input immediately available
+PASS consent footer hidden initially
+PASS email form hidden initially
+PASS requirements form hidden initially
+PASS old external provider inactive by default
+PASS header override applied
+PASS send button override applied
+PASS message font override applied
+PASS widget width override applied
+PASS bubble radius applied
+PASS no server request before consent
+PASS consent resumes original message
+PASS session token used
+PASS consent hidden after start
+PASS verification deferred through guided questions
+PASS guided turns transmitted to backend for storage
+PASS email verification appears when saving enquiry
+PASS enquiry uses verified token
+PASS OTP form removed after verification
+PASS logout resets consent
+PASS logout removes private UI
+PASS mobile layout stays within viewport
+PASS no Chromium page errors
+24 browser assertions passed
+=== Compatibility checks against 1.1.5 ===
+PASS unchanged: payments.php
+PASS unchanged: analytics.php
+PASS unchanged: brand.php
+PASS unchanged: uninstall.php
+PASS unchanged: assets/block.js
+PASS database schema constant and installation routine unchanged
+PASS version header 1.1.6
+Summary: 67 new PHP checks + 14 browser PHP checks + 18 free-provider PHP checks + 17 JavaScript checks + 24 browser assertions = 140 targeted checks. Office extraction execution skipped due to missing PHP DOM; valid originals retained with fallback. Additional syntax and source-comparison checks passed. Live WordPress integration not tested.

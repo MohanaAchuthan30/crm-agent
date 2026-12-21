@@ -1,0 +1,23 @@
+CRM Agent 1.1.1 — Workspace & UX Edition (staging)
+
+Update the existing crm-agent plugin in place. Do not uninstall it. Back up
+WordPress and CRM data first. This release keeps schema 1, the existing
+options, all tables, encryption key, widget identifiers and shortcode.
+No separate backend, no external setup URL. Existing native records are
+not recreated or automatically migrated. The legacy Python CRM is not imported.
+
+Changes: one CRM entry in WordPress navigation and grouped in-workspace links;
+responsive overview with real database counts; separate AI, Razorpay test,
+SMTP and shared Google analytics configuration panels; saved vs configured
+status; private document library with categories, title search and pagination;
+up to five files in one atomic upload (2 MB/file, 6 MB/batch); document details,
+editable title/category/reference text, original download and deletion; separate
+approved answers and website import tabs. Documents are references, not automatic
+chatbot answers. PDF/DOCX/XLSX extraction, file revision history, original-file
+replacement and global category filtering remain future features.
+
+Tests: PHP lint, JS syntax, isolated WP API/database stub tests, actual local PHP
+multipart uploads with a simulated database, and headless Chromium rendering at
+three viewport widths. No full WordPress/database install, real Elementor,
+SMTP/AI/Google/Razorpay connection, Safari, concurrent payment, or independent
+security audit was conducted. Live payments remain disabled. Use staging first.

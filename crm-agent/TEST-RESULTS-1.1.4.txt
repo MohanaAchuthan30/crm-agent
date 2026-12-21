@@ -1,0 +1,64 @@
+V1.1.4 targeted local tests (simulated LanguageModel API and PHP harness, not real WordPress or real inference).
+PASS unsupported browser
+PASS no model does not throw
+PASS fallback before activation
+PASS built-in availability
+PASS explicit activation
+PASS known ID
+PASS fresh model context destroyed after match
+PASS invalid result rejected "0"
+PASS invalid result rejected "99"
+PASS invalid result rejected "17 extra"
+PASS invalid result rejected "<script>"
+PASS invalid result rejected "{\"id\":17}"
+PASS invalid result rejected {}
+PASS invalid result rejected "1e1"
+PASS logout clears model
+PASS reset fallback
+PASS download failure fallback
+17 checks passed
+PASS browser provider registered
+PASS browser mode cannot call external provider
+PASS approved answer only
+PASS last eligible answer
+PASS reject invalid or unlisted ID "0"
+PASS reject invalid or unlisted ID "31"
+PASS reject invalid or unlisted ID "32"
+PASS reject invalid or unlisted ID "999"
+PASS reject invalid or unlisted ID "1<script>"
+PASS reject invalid or unlisted ID "1 OR 1=1"
+PASS reject invalid or unlisted ID 1
+PASS reject invalid or unlisted ID []
+PASS reject invalid or unlisted ID null
+PASS oversized question excluded
+14 checks passed
+PHP syntax:
+No syntax errors detected in ./admin.php
+No syntax errors detected in ./payments.php
+No syntax errors detected in ./tests/browser-ai.test.php
+No syntax errors detected in ./analytics.php
+No syntax errors detected in ./crm-agent.php
+No syntax errors detected in ./maintenance.php
+No syntax errors detected in ./frontend.php
+No syntax errors detected in ./brand.php
+No syntax errors detected in ./sources.php
+No syntax errors detected in ./uninstall.php
+No syntax errors detected in ./workspace.php
+No syntax errors detected in ./elementor.php
+No syntax errors detected in ./integrations.php
+No syntax errors detected in ./core.php
+JavaScript syntax:
+PASS assets/admin.js
+PASS assets/block.js
+PASS assets/front.js
+PASS assets/local-ai.js
+Unchanged files compared with V1.1.3:
+PASS byte-identical payments.php
+PASS byte-identical maintenance.php
+PASS byte-identical analytics.php
+PASS byte-identical sources.php
+PASS byte-identical brand.php
+PASS byte-identical elementor.php
+PASS byte-identical uninstall.php
+PASS byte-identical assets/block.js
+PASS database schema and installation code unchanged

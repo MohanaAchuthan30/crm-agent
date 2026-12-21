@@ -1,0 +1,40 @@
+PASS hex shorthand
+PASS CSS injection rejected
+PASS invalid color type
+PASS WP theme palette automatic
+PASS manual override
+PASS missing source fallback
+PASS Elementor priority
+PASS light brand contrast
+PASS dark brand contrast
+PASS text contrast #ffffff
+PASS dark navigation #ffffff
+PASS text contrast #ffff00
+PASS dark navigation #ffff00
+PASS text contrast #ffcc00
+PASS dark navigation #ffcc00
+PASS text contrast #777777
+PASS dark navigation #777777
+PASS text contrast #123456
+PASS dark navigation #123456
+PASS text contrast #000000
+PASS dark navigation #000000
+PASS Site Kit discovered
+PASS Docs URL
+PASS Drive open URL
+PASS external host rejected
+PASS userinfo rejected
+PASS insecure URL rejected
+PASS Site Kit administrator required
+PASS Drive administrator required
+PASS Razorpay administrator required
+PASS Site Kit denied permissions respected
+PASS GSC response parsing
+PASS GA4 response parsing
+PASS malformed report rejected
+PASS live Razorpay rejected
+PASS test credential mocked success
+PASS read-only order listing
+PASS invalid credentials rejected
+PASS oversized Drive response rejected
+TOTAL 39 PASS

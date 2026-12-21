@@ -1,0 +1,9 @@
+CRM Agent 1.2.0 — GitHub Release updater
+Standalone ZIP is the WordPress package. Source archive is for your GitHub
+repository only, with a release workflow and tests.
+Connect your public GitHub repo in CRM Agent > Security & upgrades.
+The plugin checks stable release assets in the background; normal WordPress
+updates require approval unless native auto-updates are enabled.
+The ZIP is checked for digest, structure, plugin version and compatibility.
+No independent signing key; only trust your own protected repository.
+See TEST-RESULTS-1.2.0.txt and root README.md before distributing.

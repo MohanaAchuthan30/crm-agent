@@ -1,0 +1,10 @@
+CRM Agent V1.1.9 — Audit remediation
+Development source archive only. Install only the separate standalone ZIP.
+Security: session-scoped OTP limits, trusted proxy validation, optional
+Turnstile, clear verification and admin rejection statuses.
+Maintenance: daily expired transient cleanup, personal-data hooks, backup
+profile settings, real parent submenu registration.
+Preserves installation slug and existing DB schema. Does not wipe customer
+data on uninstall. Existing records must be backed up before updating.
+Tests and synthetic fixtures are intentionally excluded from standalone ZIP.
+See detailed TEST-RESULTS-1.1.9.txt for verification limits.

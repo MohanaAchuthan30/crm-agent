@@ -1,0 +1,64 @@
+CRM Agent V1.2.0 — Native GitHub updater
+Base: V1.1.9 audit remediation. Existing schema, CRM records, credentials,
+widget settings and previous protections unchanged. Version selected: 1.2.0
+because this introduces a new update distribution capability.
+
+IMPLEMENTED
+- Admin > CRM Agent > Security & upgrades > GitHub plugin updates:
+  configure trusted public GitHub owner/repository, manual check, disconnect,
+  last check, available version, link to native WordPress Plugins screen.
+  Capability checks and existing admin nonce protection are retained.
+- Native WordPress Update URI prevents slug collision; native update hook
+  and twice-daily scheduled background checking. Only CRM's own update entry
+  is added/removed. No forced auto-install. Native per-plugin auto-updates
+  remain an optional administrator decision.
+- Public GitHub /releases/latest API; strict stable three-part version tags,
+  no prereleases/drafts/downgrades, exact standalone asset name and GitHub
+  SHA-256 digest required. Six-hour successful response cache, ten-minute
+  failure cache; explicit owner manual refresh.
+- Download hook verifies fresh release metadata, same offered digest,
+  download size and SHA-256, safe ZIP layout, expected plugin name/version,
+  PHP and WordPress compatibility. Uses core WordPress upgrader for
+  replacement; no arbitrary filesystem overwriting or source archive use.
+- Public repository configured by owner, not hard-coded. HTTPS transport and
+  GitHub-provided digest are trusted; this is not an independent code
+  signature. Private repository authentication not supported in this build.
+- GitHub repository ZIP includes a tag-triggered GitHub Actions workflow,
+  runtime-only reproducible build script, and prior/new regression tests.
+  GitHub workflow will run PHP/JS lint and CLI regression tests before
+  release publication. It uses the scoped GitHub Actions token.
+
+EXECUTED
+PASS 47 existing JavaScript regression assertions (18 admin, 17 browser AI,
+12 CAPTCHA). All 7 JS files syntax checked.
+PASS 26 PHP files lexical token/delimiter checks (not actual PHP parser lint).
+PASS 25 static updater wiring checks (native hooks, repo/version/ZIP checks,
+scope, authorization, cron, workflow).
+PASS deterministic release naming, matching version tag, refusal of wrong
+tag and pre-release tag by Python build script.
+PASS ZIP CRC and runtime-only packaging checks. Development files are absent
+from install ZIP. Source ZIP contains .github/workflows/release.yml.
+
+PENDING
+PHP CLI not present in current environment. The new updater120.test.php
+mocked release/repository/hash/ZIP regression suite is authored but not
+executed. WordPress upgrade flow, automatic installation, Github Actions
+workflow, real GitHub public repo connectivity, cache interactions, multisite
+and live update notification remain untested here. No repository was created,
+no code pushed and no release published. No production installation was
+attempted. Test the actual updater on staging using the owner's public repo
+before enabling native auto-updates; preserve a host backup.
+
+ACCEPTANCE
+1. Extract development source archive into your GitHub repo, preserving
+   .github/workflows/release.yml and crm-agent/ folder; never install source.
+2. Publish v1.2.0 and official standalone ZIP (or push version tag and let
+   Actions build the ZIP). Install 1.2.0 standalone in place on staging.
+3. Configure repo and check; same version should show no newer release.
+4. Publish a newer stable test build/tag with consistent main plugin header
+   and CRMA_VERSION. Verify native notification. Use the manual core Update
+   button, confirm resulting version, existing data and settings. Confirm
+   source ZIP, bad digest, wrong root/version, prerelease and downgrade are
+   refused in the relevant test harness.
+5. Check background scheduling/host cron. To allow unattended installation,
+   enable WordPress auto-updates only once staging acceptance has passed.

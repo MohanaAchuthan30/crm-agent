@@ -1,0 +1,10 @@
+V1.1.3 local verification
+PASS: PHP syntax, 13 files
+PASS: JavaScript syntax, 3 files
+PASS: Chromium mobile simulated REST flow: duplicate suppression, chat ready,
+consent gate, first chat, sequential enquiry, deferred OTP, verified enquiry
+submission, logout, mobile width, zero page errors.
+PASS: core.php, payments.php, maintenance.php, analytics.php, sources.php,
+brand.php, elementor.php, uninstall.php and assets/block.js unchanged from 1.1.2.
+Not tested: real WordPress activation/update, actual OTP, real provider calls,
+Razorpay checkout, live customer data, complete security regression.

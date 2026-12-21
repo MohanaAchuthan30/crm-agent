@@ -1,0 +1,8 @@
+CRM AGENT 1.1.7 — CHAT EXPERIENCE UPDATE (STAGING)
+Based on the released 1.1.6 package. Same plugin directory, schema, option names, widget IDs, shortcodes and REST endpoints.
+
+Frontend: Remove browser-AI activation button and technical status markup. When browser AI has been selected in WP Admin, silently prepare an already available model; no downloads are initiated and a failed or pending model does not block ordinary chat. Activation times out after five seconds; matching retains its existing bounded deadline and approved FAQ ID validation. The default native knowledge engine remains unchanged. No new external APIs or paid models. Existing consent enforcement remains in place, with the acknowledgement shown only when required.
+
+Composer: Equal-height 48px input and send button, two-column responsive grid, stable input and button colours during interaction, visible keyboard focus, no resize handle, hidden accessible label, mobile layout. Widget colour/font configuration retained. Scoped styling only. Frontend and admin asset versions updated to 1.1.7 for cache invalidation.
+
+Upgrade: Back up and replace in place; do not uninstall. Clear site/page/CDN and browser caches if old controls persist. Test on staging before public deployment. Live payments remain disabled. No real WordPress server, actual local AI inference, actual API/gateway or SMTP test performed for this patch. Browser-native AI depends on model availability and browser policy; unavailable models are not downloaded or substituted with a paid service.

@@ -1,0 +1,56 @@
+CRM Agent V1.1.8 — validation report
+Release type: staging candidate
+Base: V1.1.7 standalone
+
+EXECUTED — PASS
+17 existing browser-AI JavaScript regression checks:
+  unsupported browser, local model activation/fallback, ID validation,
+  logout and download failure.
+18 new admin JavaScript mocked-DOM assertions:
+  form routing, save/test/activate behavior, destructive-action confirmation,
+  file selection/drop and individual/combined upload limits.
+All 6 JavaScript files passed Node syntax checking.
+20 PHP files passed a Pygments lexical delimiter check (not PHP syntax lint).
+25 static wiring checks passed: authorization, HTTPS/POST, nonce, password,
+  reveal rate limiting, security headers, escaping, key scope, read-only
+  Drive, synthetic connection test, fingerprint, diagnostics, upload parser,
+  stale document protection, form routing and version.
+ZIP structure and CRC check passed at package creation.
+
+NOT EXECUTED / BLOCKED
+PHP executable is unavailable in the current environment. The new
+tests/credentials118.test.php contains 32 intended mock checks for legacy
+migration, per-provider key isolation, activation, rotation, model/URL
+validation and test results; it was not executed. Prior release PHP reports
+are historical and do not prove this version's runtime behavior.
+Playwright UI fixture test was attempted but failed to launch because the
+Chromium executable behind the installed wrapper was absent. No rendered
+WordPress UI or responsive behavior is claimed verified.
+No WordPress/MySQL installation, actual external API credentials, live
+SMTP delivery or payment/gateway session was available for verification.
+No production deployment or live payment attempted.
+
+STAGING ACCEPTANCE CHECKLIST
+1. Back up database including CRM master key. Install in place; verify
+   plugin activation and PHP log. Verify prior chats and files still exist.
+2. Save a Gemini key/model; save a second OpenAI or Groq key/model. Ensure
+   neither changes the active provider until explicitly activated.
+3. Confirm keys are masked; reveal via authorized HTTPS POST with valid
+   password; verify incorrect password, bad nonce, non-admin, GET and
+   HTTP are denied. No plaintext credentials in main admin HTML or URLs.
+4. Test each saved profile with real credentials, then rotate one.
+   Confirm other credentials remain unchanged; test result is stale after
+   settings change. Verify quota/invalid credentials fail without exposing
+   provider responses or secrets. Activate selected profile and try chat.
+5. Test Razorpay in sandbox only, CRM SMTP with a real test recipient,
+   GA4/GSC and Drive read-only. Use signed test webhook for signature test.
+6. Upload a small reference, edit title/text, download original, replace,
+   verify private data is updated; try oversized/unsupported files and a
+   stale edit. Confirm approved FAQ/pricing rows remain unchanged until
+   manually edited or reviewed.
+7. Review the admin on desktop/mobile and retest existing chat widget.
+8. Only enable public widgets after staging acceptance.
+
+Limitations: this release retains approved FAQ matching rather than full
+generative knowledge chat. External test requests may use paid quota.
+Razorpay live payment remains blocked. Existing plugin secrets are not copied.

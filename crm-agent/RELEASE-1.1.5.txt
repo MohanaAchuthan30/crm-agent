@@ -1,0 +1,3 @@
+CRM Agent 1.1.5 — free cloud AI staging update
+Adds OpenRouter free-only provider using fixed HTTPS endpoint and zero-price routing constraints. Model defaults to openrouter/free when switching with unchanged model field. Requires owner's own API key and consent for external FAQ matching. No paid fallback. Existing provider, schema, data, widgets and payment logic preserved. This is still FAQ classification, not a general generative RAG engine. Prior requested widget customization, history fixes and footer redesign are not included. No real provider, WordPress or payment tests performed.
+Tests: 18 new mocked HTTP checks, 14 previous PHP checks, 17 previous JS checks; PHP and JS syntax passed.

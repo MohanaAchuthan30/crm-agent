@@ -1,0 +1,33 @@
+CRM Agent 1.1.8 — Credential manager and file management
+
+Base: official project artifact CRM Agent 1.1.7 standalone. Plugin slug and
+database schema unchanged. Update in place after backing up the database and
+the CRM master encryption key. Do not uninstall.
+
+New:
+* Independent encrypted external AI provider profiles. Save, edit, remove,
+  test and activate separately. Previous provider key is assigned only
+  to its original provider; an unidentified legacy key can be recovered
+  manually, never sent automatically. Removing the active profile switches
+  to native knowledge mode.
+* Key masking in settings. Full reveal requires HTTPS, authenticated admin
+  capability, CSRF nonce, WordPress password and rate limit. Reveal is a
+  separate POST response with no-store, no-referrer and CSP. Never puts
+  credentials in URLs or normal settings markup.
+* Saved profile tests use synthetic input only. Latest test state and time
+  are scoped to the saved profile/settings; changed settings need retesting.
+  Failures can report provider HTTP status or generic network errors without
+  exposing response bodies. API tests may consume paid quota.
+* Razorpay test credentials only, CRM SMTP, Google service account with
+  independent GA4 / Search Console / Drive checks. Webhook verification
+  requires a signed test webhook. Mail test acceptance is not inbox delivery.
+* Private document replacement retains ID/title/category, validates file
+  format and size with existing extractor, and guards stale edits. Approved
+  answers can be modified. Replacing a reference never auto-overwrites
+  previously approved FAQs or prices.
+
+Unchanged: public chat capabilities, native retrieval, optional browser AI,
+existing customer and conversation history, payment sandbox restriction.
+No live payment or production deployment. Do not edit WP executable files
+through the plugin. Third-party credentials stay in their original plugin.
+See included test report for validation limits.
