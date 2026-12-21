@@ -1,0 +1,9 @@
+dist/
+*.crma
+wp-config.php
+.env
+.env.*
+*.sql
+*.key
+*.pem
+__pycache__/
