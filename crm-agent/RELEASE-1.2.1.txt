@@ -1,0 +1,9 @@
+CRM Agent 1.2.1 — Conversational knowledge routing
+External API providers now generate structured, business-grounded responses,
+with recent redacted messages from the current consultation and reviewed knowledge.
+Activate the provider again to authorize the expanded processing. Existing keys
+are preserved. A saved/tested profile is not an active profile.
+Approve extracted document text in Knowledge Centre > Document library > Open.
+Revisions invalidate approval; no private originals or customer records sent.
+Native fallback also retrieves relevant reviewed documents. Browser AI remains
+a device-dependent FAQ selector. Live API and WordPress tests are still required.

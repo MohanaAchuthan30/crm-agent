@@ -1,5 +1,5 @@
 === CRM Agent ===
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 Requires PHP: 7.4
 Credential Manager & Knowledge File Management — staging release.
 
@@ -18,7 +18,7 @@ Version 1.1.8:
 - Use Reveal saved secret on HTTPS with your WordPress password. The reveal page is not cached, secrets are not put in URLs, and failed attempts are rate limited. Requires a local WordPress password; SSO-only administrators may need to use the normal password reset flow.
 - Razorpay stays TEST mode. Credentials are tested with a read-only listing. Webhook secrets are not independently verifiable with a lookup; use a signed test webhook. SMTP tests send a message and cannot prove inbox delivery. Google service-account JSON can be revealed; GA4, GSC and Drive have individual read-only tests. Third-party plugin secrets are not copied.
 - Knowledge centre > Document library > Open: edit the title/category/text, download the original, replace it with a validated upload (2 MB limit), or delete the private reference. Approved FAQ entries can now be edited directly. Previously approved FAQ/pricing rows are not silently overwritten by a file replacement. Review updates before publication.
-- Existing chat, history, quote and project data are retained. Native knowledge matching remains the default. External AI still selects approved FAQs rather than generating unrestricted answers.
+- Existing chat, history, quote and project data are retained. Native knowledge matching remains the default. External conversational AI now uses reviewed knowledge and source IDs, not unrestricted answers.
 - Staging only: PHP and WordPress execution, live API tests and visual browser testing are pending. See TEST-RESULTS-1.1.8.txt. Back up CRM data and the master encryption key before updating.
 
 Version 1.1.9 (audit remediation; development source only)
@@ -28,3 +28,5 @@ Version 1.1.9 (audit remediation; development source only)
 - Previous provider credentials, private records, database schema and widget configuration remain compatible.
 
 V1.2.0: Public GitHub Release update source. Configure under CRM Agent > Security & upgrades. See root README.md for GitHub repository and workflow instructions.
+
+V1.2.1: Reactivate your chosen provider, run Test conversational reply and approve reviewed document text for AI use. Revisions revoke document approval.

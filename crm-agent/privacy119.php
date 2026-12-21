@@ -133,5 +133,5 @@ add_filter('wp_privacy_personal_data_erasers', function ($items) {
 
 add_action('admin_init', function () {
     if (!function_exists('wp_add_privacy_policy_content')) return;
-    wp_add_privacy_policy_content('CRM Agent', 'CRM Agent stores consultation messages, consent and enquiry records. Verified customers can request export or erasure via WordPress privacy tools. Business quotation, payment and project records may be retained for owner review. Optional AI providers process FAQ selection only when enabled and consented to. If Turnstile is enabled, Cloudflare processes a security challenge during email verification.');
+    wp_add_privacy_policy_content('CRM Agent', 'CRM Agent stores consultation messages, consent and enquiry records. Verified customers can request export or erasure via WordPress privacy tools. Business quotation, payment and project records may be retained for owner review. Optional external AI providers process service questions, redacted recent service messages and relevant approved knowledge excerpts when activated and consented to. Visitors can choose local-only chat. Private documents are excluded unless specifically approved for AI. If Turnstile is enabled, Cloudflare processes a security challenge during email verification.');
 });

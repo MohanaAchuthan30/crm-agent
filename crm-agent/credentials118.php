@@ -28,7 +28,7 @@ function crma118_activate($id,$consent){
         $cfg['model']=$p['model'];$cfg['custom_url']=$id==='custom'?$p['custom_url']:'';
         update_option('crma_ai_key',$p['key'],false);
     }else{delete_option('crma_ai_key');}
-    $cfg['provider']=$id;$cfg['v116_provider_optin']=true;$cfg['ai_consent']=isset(crma118_external()[$id])&&$consent;
+    $cfg['provider']=$id;$cfg['v116_provider_optin']=true;$cfg['ai_consent']=isset(crma118_external()[$id])&&$consent;$cfg['ai_generation_optin']=isset(crma118_external()[$id])&&$consent;
     update_option('crma_config',$cfg,false);return true;
 }
 function crma118_save_profile($id,$model,$url,$key,$remove=false){
@@ -51,7 +51,7 @@ function crma118_save_profile($id,$model,$url,$key,$remove=false){
     update_option('crma118_profiles',$profiles,false);
     $cfg=crma_cfg();
     // Keep the active runtime compatible without enabling an inactive legacy profile.
-    if(crma_active_provider($cfg)===$id&&empty($cfg['ai_consent'])===false)return crma118_activate($id,true);
+    if(crma_active_provider($cfg)===$id&&empty($cfg['ai_consent'])===false){ $generation=!empty($cfg['ai_generation_optin']);$ok=crma118_activate($id,true);if($ok&&!$generation){$next=crma_cfg();$next['ai_generation_optin']=false;update_option('crma_config',$next,false);}return $ok; }
     return true;
 }
 function crma118_mask($key){return $key===''?'Not saved':(strlen($key)>8?'••••••••'.substr($key,-4):'••••••••');}
@@ -114,18 +114,20 @@ function crma118_test_drive(){
     $data=is_string($raw)?json_decode($raw,true):null;return is_array($data)&&isset($data['files'])&&is_array($data['files']);
 }
 function crma118_ai_ui($cfg){
-    echo '<h2>AI provider manager</h2><p>Save separate credentials for each provider. Test a saved profile before activating it. Tests send a synthetic message only; provider usage limits or charges may apply. Chat still uses approved FAQ matching, not unrestricted AI answers.</p>';
+    echo '<h2>AI provider manager</h2><p>Save separate credentials for each provider. Test a saved profile before activating it. Tests send a synthetic message only; provider usage limits or charges may apply. Activate a saved provider for conversational replies using approved answers, catalogue entries and reviewed documents only. A connection test alone does not activate it.</p>';
     $active=crma_active_provider($cfg);echo '<p><strong>Active:</strong> '.esc_html(crma_providers()[$active]??'Native knowledge engine').'</p>';
+    if(isset(crma118_external()[$active])&&empty($cfg['ai_generation_optin']))echo '<p><strong>Action required:</strong> Reactivate this provider to authorize conversational AI and approved knowledge excerpts.</p>';
+    $last=get_option('crma121_runtime',[]);if(is_array($last)&&($last['provider']??'')===$active&&($last['finger']??'')===crma118_fingerprint($active))echo '<p>Last live AI route: '.esc_html(!empty($last['ok'])?'Conversational reply generated':($last['detail']??'Fallback')).' · '.esc_html(gmdate('Y-m-d H:i',(int)$last['at'])).' UTC</p>';
     crma_form('ai118_activate');echo '<label>Active provider <select name="provider">';
     foreach(crma_providers() as $id=>$label)echo '<option value="'.esc_attr($id).'" '.selected($active,$id,false).'>'.esc_html($label).'</option>';
-    echo '</select></label><p><label><input type="checkbox" name="ai_consent" '.checked(!empty($cfg['ai_consent']),true,false).'> I authorize external FAQ matching and have updated the privacy notice (external providers only)</label></p>';
+    echo '</select></label><p><label><input type="checkbox" name="ai_consent" '.checked(!empty($cfg['ai_generation_optin']),true,false).'> I authorize the selected provider to process service questions, recent redacted service messages and approved business knowledge. I have updated the privacy notice.</label></p>';
     crma_end('Activate selected provider');
-    echo '<p class="crma118-muted">Native / browser AI need no key. Browser AI depends on visitor device support. External FAQ matching still respects the visitor privacy flow.</p><div class="crma118-grid">';
+    echo '<p class="crma118-muted">Native / browser AI need no key. Browser AI depends on visitor device support. External conversational AI uses the visitor privacy acknowledgement; private references stay excluded until individually approved.</p><div class="crma118-grid">';
     if(crma118_secret('legacy')!==''){echo '<article class="crma118-card"><h3>Unassigned legacy key</h3><p>Previous settings did not identify its provider. Reveal and assign it manually; it is never used automatically.</p>';crma118_reveal_form('legacy');crma_form('ai118_legacy_remove');echo '<label><input type="checkbox" name="confirm_remove" required> Confirm removal</label>';crma_end('Remove unassigned key');echo '</article>';}
     $defaults=['openai'=>'gpt-4o-mini','anthropic'=>'','gemini'=>'','groq'=>'','openrouter'=>'openrouter/free','custom'=>''];
     foreach(crma118_external() as $id=>$label){
         $p=crma118_profile($id);$key=crma118_secret($id);
-        echo '<article class="crma118-card"><h3>'.esc_html($label).'</h3><p class="crma118-state">'.esc_html(crma118_status($id,$key!=='')).'</p><p>Key: <code>'.esc_html(crma118_mask($key)).'</code></p>';
+        echo '<article class="crma118-card"><h3>'.esc_html($label).'</h3><p>'.($active===$id&&!empty($cfg['ai_generation_optin'])?'Active conversational provider':'Saved profiles are not used until activated').'</p><p class="crma118-state">'.esc_html(crma118_status($id,$key!=='')).'</p><p>Key: <code>'.esc_html(crma118_mask($key)).'</code></p>';
         crma_form('ai118_profile');echo '<input type="hidden" name="provider" value="'.esc_attr($id).'">';
         crma_field('model','Model ID',$p['model']??$defaults[$id]);
         if($id==='custom')crma_field('custom_url','HTTPS chat completions URL',$p['custom_url']??'');
@@ -134,6 +136,8 @@ function crma118_ai_ui($cfg){
         if($key!==''){
             crma118_reveal_form($id);
             crma_form('ai118_test');echo '<input type="hidden" name="provider" value="'.esc_attr($id).'">';crma_end('Test saved connection');
+            $ct=get_option('crma121_test_'.$id,[]);if(is_array($ct)&&($ct['finger']??'')===crma118_fingerprint($id))echo '<p>Conversation test: '.esc_html(!empty($ct['ok'])?'Passed':($ct['detail']??'Failed')).'</p>';
+            crma_form('ai121_test');echo '<input type="hidden" name="provider" value="'.esc_attr($id).'">';crma_end('Test conversational reply');
             crma_form('ai118_remove');echo '<input type="hidden" name="provider" value="'.esc_attr($id).'"><label><input type="checkbox" name="confirm_remove" required> Confirm removal</label>';crma_end('Remove key');
         }
         echo '</article>';
