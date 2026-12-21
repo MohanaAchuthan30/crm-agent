@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Stable release tag, e.g. v1.2.0'
+        description: 'Stable release tag, e.g. v1.2.1'
         required: true
         type: string
 permissions:
@@ -44,6 +44,7 @@ jobs:
           php crm-agent/tests/browser-ai.test.php
           php crm-agent/tests/free-router.test.php
           php crm-agent/tests/updater120.test.php
+          php crm-agent/tests/agent121.test.php
           node crm-agent/tests/admin118.test.js
           node crm-agent/tests/browser-ai.test.js
           node crm-agent/tests/captcha119.test.js
