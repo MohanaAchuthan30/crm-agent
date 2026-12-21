@@ -1,0 +1,53 @@
+name: Build and publish CRM Agent release
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install test runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y php-cli php-xml php-mbstring php-zip poppler-utils
+          php -v
+          node -v
+      - name: Verify release version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 crm-agent/tests/build_release.py --verify-tag "$TAG"
+      - name: Lint PHP and JavaScript
+        run: |
+          find crm-agent -name '*.php' -print0 | xargs -0 -n1 php -l
+          find crm-agent -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run CLI regression tests
+        run: |
+          python3 crm-agent/tests/generate_fixtures.py crm-agent/tests/fixtures
+          php crm-agent/tests/knowledge116.test.php crm-agent/tests/fixtures
+          php crm-agent/tests/security119.test.php
+          php crm-agent/tests/credentials118.test.php
+          php crm-agent/tests/browser-ai.test.php
+          php crm-agent/tests/free-router.test.php
+          php crm-agent/tests/updater120.test.php
+          node crm-agent/tests/admin118.test.js
+          node crm-agent/tests/browser-ai.test.js
+          node crm-agent/tests/captcha119.test.js
+      - name: Build runtime-only package
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 crm-agent/tests/build_release.py --verify-tag "$TAG" --output dist
+      - name: Publish immutable-by-policy release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" "dist/crm-agent-${TAG}-standalone.zip" --verify-tag --latest --title "CRM Agent ${TAG}" --generate-notes
