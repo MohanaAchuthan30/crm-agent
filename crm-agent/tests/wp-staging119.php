@@ -74,7 +74,9 @@ try {
     try{
         [$status,$live]=crma119_test_rest('chat_config');
         crma119_test_assert($status===200&&$live['external_ai']===true&&$live['provider']==='gemini','fresh public config exposes active provider, not key');
-        [$status,$new]=crma119_test_rest('start',['consent'=>true,'external_ai'=>true,'external_provider'=>'gemini']);
+        [$status,$rejected]=crma119_test_rest('start',['consent'=>true,'external_ai'=>true,'external_provider'=>'gemini','external_policy'=>'stale']);
+        crma119_test_assert($status===409,'stale policy cannot authorize external AI');
+        [$status,$new]=crma119_test_rest('start',['consent'=>true,'external_ai'=>true,'external_provider'=>'gemini','external_policy'=>$live['policy']]);
         crma119_test_assert($status===200&&$new['external_ai']===true,'session created with Gemini consent');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'Good morning, I need poster designs','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&strpos($reply['answer'],'Approved poster artwork')!==false,'actual chat route returns provider plus grounded answer');

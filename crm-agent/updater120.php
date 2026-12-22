@@ -179,10 +179,14 @@ function crma120_validate_package($path, $release) {
     foreach ($entries as $name => $contents) {
         if (strpos($name, 'crm-agent/') !== 0 || preg_match('~(?:^|/)(?:\.[^/]*|tests?|fixtures?|node_modules|vendor-bin)(?:/|$)~i', $name)) return false;
     }
+    if(version_compare($release['version'],'1.2.3','>=')){
+        foreach(['core.php','credentials118.php','agent121.php','agent122.php','frontend.php','workspace.php','integrations.php','updater120.php','assets/front.js','assets/front.css'] as $required)if(empty($entries['crm-agent/'.$required]))return false;
+    }
     $header = $entries['crm-agent/crm-agent.php'];
     return preg_match('/^[ \t*#\/]*Plugin Name:[ \t]*CRM Agent[ \t]*\r?$/mi', $header)
         && preg_match('/^[ \t*#\/]*Version:[ \t]*([^\r\n]+)$/mi', $header, $version)
         && trim($version[1]) === $release['version']
+        && (version_compare($release['version'],'1.2.3','<') || strpos($header,"const CRMA_VERSION = '".$release['version']."';")!==false)
         && preg_match('/^[ \t*#\/]*Requires PHP:[ \t]*([0-9]+(?:\.[0-9]+){1,2})[ \t]*\r?$/mi', $header, $php)
         && version_compare(PHP_VERSION, $php[1], '>=')
         && preg_match('/^[ \t*#\/]*Requires at least:[ \t]*([0-9]+(?:\.[0-9]+){1,2})[ \t]*\r?$/mi', $header, $wp)

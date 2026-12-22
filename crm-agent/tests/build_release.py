@@ -12,6 +12,9 @@ version=tag[1:]
 header=(root/'crm-agent.php').read_text()
 assert re.search(r'^ \* Version: '+re.escape(version)+r'\s*$',header,re.M),'Plugin header must match tag'
 assert f"const CRMA_VERSION = '{version}';" in header,'Runtime version must match tag'
+for source in ('workspace.php','frontend.php'):
+    code=(root/source).read_text()
+    assert not re.search(r'v?1\.\d+\.\d+',code),f'Hardcoded runtime version in {source}'
 print('Validated tag',tag)
 if args.output:
     output=Path(args.output);output.mkdir(parents=True,exist_ok=True)

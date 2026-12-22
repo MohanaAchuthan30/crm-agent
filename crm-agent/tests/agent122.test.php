@@ -1,6 +1,6 @@
 <?php
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
-define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.2');
+define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.3');
 $options=[];$calls=[];$http=200;$response='';
 function add_action(...$args){} function get_option($k,$d=false){global $options;return $options[$k]??$d;}
 function update_option($k,$v,$a=null){global $options;$options[$k]=$v;return true;}
@@ -45,4 +45,22 @@ ck(crma121_parse('{"intent":"social","reply":"Good morning! How can I help?","so
 ck(crma121_parse('{"intent":"social","reply":"Hello, I am CRM Agent.","sources":[]}',[],'whats your name')!==null,'assistant identity approved');
 ck(crma121_parse('{"intent":"social","reply":"We offer anything","sources":[]}',[],'give me a quote')===null,'social mode cannot bypass scope');
 ck(crma121_parse('{"intent":"answer","reply":"We offer this for ₹1000","sources":["d8p0"]}',crma121_sources('poster designs',[],[],[],$docs))===null,'model invented price refused');
+ck(crma122_chat_state($cfg)['reason']==='owner_authorization','distinguishes owner authorization from missing credentials');
+ck(crma123_social('hey u there'),'informal greeting');
+ck(crma121_parse('{"intent":"social","reply":"Hello! I am here. How can I help?","sources":[]}',[],'hey u there')!==null,'informal greeting accepted from provider');
+ck(crma121_parse('{"intent":"clarify","reply":"Would you prefer A4 or A3 artwork?","sources":[]}',[],'poster')!==null,'valid format clarification accepted');
+ck(crma121_parse('{"intent":"clarify","reply":"We offer all services for ₹500, interested?","sources":[]}',[],'poster')===null,'invented price rejected');
+ck(crma121_sources('poster designing',[],[],[],$docs)[0]['id']==='d8p0','designing matches design');
+ck(crma121_sources('meta ads',['poster designs'],[],[],$docs)===[],'new subject excludes irrelevant prior knowledge');
+ck(crma121_sources('good morning',['poster designs'],[],[],$docs)===[],'greeting sends no irrelevant document');
+ck(strpos(crma123_fallback('poster designing','activation_required',[]),'not available')!==false,'activation failure explained');
+ck(strpos(crma123_fallback('hey u there','provider_error',[]),'I am here')!==false,'degraded greeting is still useful');
+ck(crma118_save_profile('gemini','models/gemini-test','','synthetic-gemini'),'canonical Gemini model accepted');
+ck(crma118_profile('gemini')['model']==='gemini-test','Google resource prefix normalized');
+$response=json_encode(['candidates'=>[['finishReason'=>'MAX_TOKENS','content'=>['parts'=>[['text'=>'partial']]]]]]);
+ck(crma_provider_call(['provider'=>'gemini'],'synthetic','test',null,$detail,2048)===null&&$detail==='Provider output truncated','truncated response distinguished');
+$response=json_encode(['promptFeedback'=>['blockReason'=>'SAFETY']]);
+ck(crma_provider_call(['provider'=>'gemini'],'synthetic','test',null,$detail,2048)===null&&$detail==='Provider declined content','provider safety decline distinguished');
+ck(!crma123_number_safe('Would 5000 be okay?','clarify'),'ambiguous numeric amount refused');
+ck(crma123_number_safe('Would you need 2 posters in A4?','clarify'),'ordinary quantity and format allowed');
 echo "$n checks passed\n";

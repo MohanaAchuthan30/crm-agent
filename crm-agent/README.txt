@@ -1,3 +1,4 @@
+CRM Agent 1.2.3 — see RELEASE-1.2.3.txt for changes.
 === CRM Agent ===
 Stable tag: 1.2.1
 Requires PHP: 7.4

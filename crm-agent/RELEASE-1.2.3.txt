@@ -1,0 +1,15 @@
+CRM Agent V1.2.3 — release candidate
+- Dashboard version and asset versions derive from CRMA_VERSION; removes stale hardcoded version.
+- Provider state shows missing credentials, model, endpoint or owner authorization separately.
+- Existing explicit activation is preserved; no automatic disclosure to a third party.
+- New session consent requires a current provider policy for all external providers.
+- Explicit Continue chat action lets visitors choose local-only mode before sending their first message.
+- Detect mismatched cached widget protocol, report genuine AI vs native route, keep last model attempt distinct from last chat.
+- Local retrieval preview for approved FAQ, service catalogue and document passages; no API request.
+- Improve lexical retrieval for design/designing, posters and advertising; prevent old topic context from contaminating new subjects.
+- Accept common informal greetings and format/quantity clarification, reject monetary claims, unknown source IDs and scope violations.
+- Normalize Gemini resource names and distinguish truncated/declined API responses instead of generic fallback.
+- Explicit degraded responses for provider error and owner activation; no fabricated AI.
+- Admin mutation POST requirement and runtime version validation for new updater packages.
+- Existing private data isolation, test-only payments, read-only reporting and no schema changes preserved.
+- Requires owner privacy authorization plus a live test using the actual saved provider. No live credentials tested locally.

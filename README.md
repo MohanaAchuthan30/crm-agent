@@ -1,3 +1,7 @@
+## CRM Agent V1.2.3 release candidate
+
+See crm-agent/RELEASE-1.2.3.txt. Run GitHub Actions release workflow with tag v1.2.3 after uploading source. Publication is blocked if PHP lint or disposable WordPress tests fail.
+
 # CRM Agent — GitHub release repository
 
 This is the **development repository**, not a WordPress installation package.
