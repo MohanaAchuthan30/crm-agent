@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Stable release tag, e.g. v1.2.1'
+        description: 'Stable release tag, e.g. v1.2.2'
         required: true
         type: string
 permissions:
@@ -17,6 +17,21 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: synthetic-root
+          MYSQL_DATABASE: crm_test
+          MYSQL_USER: crm_test
+          MYSQL_PASSWORD: synthetic-ci-only
+        ports:
+          - 33306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,7 +39,7 @@ jobs:
       - name: Install test runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y php-cli php-xml php-mbstring php-zip poppler-utils
+          sudo apt-get install -y php-cli php-xml php-mbstring php-zip php-mysql poppler-utils
           php -v
           node -v
       - name: Verify release version
@@ -48,6 +63,21 @@ jobs:
           node crm-agent/tests/admin118.test.js
           node crm-agent/tests/browser-ai.test.js
           node crm-agent/tests/captcha119.test.js
+          php crm-agent/tests/agent122.test.php
+          php crm-agent/tests/integrations122.test.php
+          node crm-agent/tests/chat122.test.js
+      - name: Run disposable WordPress database regression
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /tmp/crma-wp-cli.phar
+          WP=/tmp/crma-wp-test
+          php /tmp/crma-wp-cli.phar core download --path="$WP" --version=6.9
+          php /tmp/crma-wp-cli.phar config create --path="$WP" --dbname=crm_test --dbuser=crm_test --dbpass=synthetic-ci-only --dbhost=127.0.0.1:33306
+          php /tmp/crma-wp-cli.phar core install --path="$WP" --url=https://example.test --title=CRM-Test --admin_user=crmtest --admin_password=synthetic-ci-password --admin_email=test@example.test --skip-email
+          python3 crm-agent/tests/build_release.py --verify-tag "$TAG" --output /tmp/crma-dist
+          php /tmp/crma-wp-cli.phar plugin install /tmp/crma-dist/crm-agent-*-standalone.zip --activate --path="$WP"
+          CRMA119_DISPOSABLE=YES php /tmp/crma-wp-cli.phar eval-file crm-agent/tests/wp-staging119.php --path="$WP"
       - name: Build runtime-only package
         env:
           TAG: ${{ inputs.release_tag || github.ref_name }}
