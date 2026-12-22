@@ -47,7 +47,7 @@ checks={
 'refused backup uses 4xx':"['response'=>403]" in m and "['response'=>409]" in m,
 'refused download uses 404':"wp_die('Document not found.','',['response'=>404])" in m,
 'backup includes profile and CAPTCHA options':"'crma118_profiles'" in m and "'crma119_captcha_secret'" in m,
-'version 1.1.9':"Version: 1.1.9" in b,
+'version 1.2.2':"Version: 1.2.2" in b,
 'no change in schema':"const CRMA_SCHEMA=1" in c,
 'fixture generation complete':len(list((p/'tests/fixtures').iterdir()))>=22,
 'staging runner guarded':"CRMA119_DISPOSABLE" in (p/'tests/wp-staging119.php').read_text(),

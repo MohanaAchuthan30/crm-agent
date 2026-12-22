@@ -1,0 +1,13 @@
+CRM Agent 1.2.2 — release candidate
+- Server-resolved chat configuration with explicit visitor consent and route diagnostics.
+- Save-and-activate option for every external provider; existing authorized profiles retained.
+- No implicit external AI transfer, no silent credential/provider switching.
+- Actual provider versus local response is visible in the chat widget.
+- Relevance-filtered reviewed knowledge, source diversity, correct UTF-8 passage handling, natural greetings and identity requests.
+- Document approval status visible in library; edit or replace revokes approval.
+- Updated Drive revision retires prior AI approval for that source. Manual re-import only.
+- Preserve approved-document snapshot metadata in encrypted CRM backups.
+- Preserve exact secret inputs and reject invalid or excessive secret data.
+- Additional provider, integration, frontend and database-backed release tests.
+- No change to database schema, live payment support, WordPress write permissions or existing customer isolation.
+IMPORTANT: v1.2.2 requires PHP lint and GitHub CI runtime checks before production release. No live API credentials or real payments tested in the build workspace.

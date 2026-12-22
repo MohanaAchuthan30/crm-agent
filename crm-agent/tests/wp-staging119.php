@@ -7,7 +7,7 @@
  */
 if (PHP_SAPI !== 'cli' || !defined('WP_CLI') || !WP_CLI || getenv('CRMA119_DISPOSABLE') !== 'YES') exit(1);
 global $wpdb;
-if (!function_exists('crma119_otp_allowed') || !crma_ready()) WP_CLI::error('Activate 1.1.9 first.');
+if (!function_exists('crma119_otp_allowed') || !crma_ready()) WP_CLI::error('Activate the current CRM Agent build first.');
 foreach (['customers','sessions','messages','quotes','payments','projects','otp','limits'] as $table) {
     if ((int) $wpdb->get_var('SELECT COUNT(*) FROM '.crma_table($table)) !== 0) WP_CLI::error('Use an empty, disposable CRM installation.');
 }
@@ -50,6 +50,43 @@ try {
         [$status,$data]=crma119_test_rest('start',['consent'=>true]);
         crma119_test_assert($status===200&&!empty($data['token']),'shared IP session '.$i);
         $tokens[]=$data['token'];
+    }
+    // Test the real chat REST path using a synthetic Gemini transport.
+    $wpdb->insert(crma_table('documents'),['title'=>'Poster design','body'=>crma_encrypt(wp_json_encode(['format'=>'crma-document-v1','text'=>'Approved poster artwork for Instagram campaigns.'])),'created'=>time()]);
+    $doc_id=(int)$wpdb->insert_id;
+    $body=$wpdb->get_var($wpdb->prepare('SELECT body FROM '.crma_table('documents').' WHERE id=%d',$doc_id));
+    crma119_test_assert(crma121_doc_approval($doc_id,hash('sha256',$body),true),'reviewed knowledge activated');
+    $wpdb->insert(crma_table('documents'),['title'=>'Poster design private','body'=>crma_encrypt(wp_json_encode(['format'=>'crma-document-v1','text'=>'PRIVATE-SYNTHETIC-MARKER'])),'created'=>time()]);
+    crma119_test_assert(crma118_save_profile('gemini','test-model','','synthetic-test-key'),'synthetic Gemini profile saved');
+    crma119_test_assert(crma118_activate('gemini',true),'synthetic Gemini activation');
+    $model_calls=0;
+    $fake_model=function($pre,$args,$url)use(&$model_calls,$doc_id){
+        if(strpos($url,'https://generativelanguage.googleapis.com/')!==0)return $pre;
+        $model_calls++;
+        $payload=json_decode($args['body'],true);
+        $input=$payload['contents'][0]['parts'][0]['text']??'';
+        crma119_test_assert(strpos($input,'Approved poster artwork')!==false,'approved document reached provider payload');
+        crma119_test_assert(strpos($input,'PRIVATE-SYNTHETIC-MARKER')===false,'unapproved document excluded from provider payload');
+        $response=wp_json_encode(['intent'=>'answer','reply'=>'Happy to help with your event poster. What format would you prefer?','sources'=>['d'.$doc_id.'p0']]);
+        return ['headers'=>[],'body'=>wp_json_encode(['candidates'=>[['content'=>['parts'=>[['text'=>$response]]]]]]),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
+    };
+    add_filter('pre_http_request',$fake_model,10,3);
+    try{
+        [$status,$live]=crma119_test_rest('chat_config');
+        crma119_test_assert($status===200&&$live['external_ai']===true&&$live['provider']==='gemini','fresh public config exposes active provider, not key');
+        [$status,$new]=crma119_test_rest('start',['consent'=>true,'external_ai'=>true,'external_provider'=>'gemini']);
+        crma119_test_assert($status===200&&$new['external_ai']===true,'session created with Gemini consent');
+        [$status,$reply]=crma119_test_rest('chat',['message'=>'Good morning, I need poster designs','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
+        crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&strpos($reply['answer'],'Approved poster artwork')!==false,'actual chat route returns provider plus grounded answer');
+        crma119_test_assert($model_calls===1,'single provider call');
+        [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'gemini'],$tokens[2]);
+        crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$model_calls===1,'old session cannot silently send to external provider');
+        [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'openai'],$new['token']);
+        crma119_test_assert($status===200&&$reply['route']==='provider_changed'&&$model_calls===1,'stale provider cannot route externally');
+        crma119_test_assert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.crma_table('messages'))>=6,'anonymous chat replies persisted');
+    }finally{
+        remove_filter('pre_http_request',$fake_model,10);
+        crma118_save_profile('gemini','','','',true);
     }
     $email='synthetic-one@example.test';
     [$status]=crma119_test_rest('otp',['email'=>$email],$tokens[0]);

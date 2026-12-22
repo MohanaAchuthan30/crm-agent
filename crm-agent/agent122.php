@@ -1,0 +1,47 @@
+<?php
+if(!defined('ABSPATH'))exit;
+// Resolve actual runtime state on the server, not from cached theme markup.
+function crma122_chat_state($cfg){
+    $id=crma_active_provider($cfg);$external=isset(crma118_external()[$id]);
+    $ready=$external&&!empty($cfg['ai_consent'])&&!empty($cfg['ai_generation_optin'])&&crma118_secret($id)!==''&&crma118_model_valid($id,crma118_profile($id)['model']??null);
+    if($ready&&$id==='custom'&&!crma_custom_url(crma118_profile($id)['custom_url']??''))$ready=false;
+    return ['provider'=>$id,'label'=>crma_providers()[$id]??'Native knowledge engine','external_ai'=>(bool)$ready,'mode'=>$ready?'ai':($external?'activation_required':($id==='browser'?'browser':'native')),'policy'=>$ready?crma122_policy($id):'storage-v1','version'=>CRMA_VERSION,'privacy_url'=>get_privacy_policy_url()?:home_url('/')];
+}
+function crma122_policy($id){
+    // Restrict custom consent to the destination that was disclosed. Fits varchar(30).
+    return $id==='custom'?'ai-custom-'.substr(hash('sha256',(string)(crma118_profile($id)['custom_url']??'')),0,20):'storage-ai-'.$id.'-v2';
+}
+function crma122_route($state,$requested,$requestedProvider,$consented,$blocked,$allowed){
+    if($blocked)return 'scope_guard';
+    if($state['mode']==='activation_required')return 'activation_required';
+    if(!$state['external_ai'])return $state['mode'];
+    if($requested!==true)return 'local_only';
+    if($requestedProvider!==$state['provider'])return 'provider_changed';
+    if(!$consented)return 'consent_required';
+    if(!$allowed)return 'rate_limited';
+    return 'ai';
+}
+function crma122_route_label($route){
+    return ['activation_required'=>'Provider needs owner activation or valid credentials','local_only'=>'Visitor selected local-only chat','provider_changed'=>'Provider changed; new consent required','consent_required'=>'Session lacks current provider consent','rate_limited'=>'Hourly AI limit reached','scope_guard'=>'Local privacy or scope guard','provider_error'=>'Provider failed or returned an invalid reply','browser'=>'Browser knowledge matching','native'=>'Native knowledge engine','ai'=>'Conversational reply generated'][$route]??'Local knowledge engine';
+}
+function crma122_status($provider,$route,$detail=''){
+    if(!isset(crma118_external()[$provider]))return;
+    crma121_runtime_status($provider,$route==='ai',$detail?:crma122_route_label($route));
+}
+
+function crma122_revoke_document($id){
+    $a=get_option('crma121_approved_docs',[]);
+    if(is_array($a)&&isset($a[$id])){unset($a[$id]);update_option('crma121_approved_docs',$a,false);}
+}
+function crma122_revoke_drive_versions($source_id,$new_id){
+    global $wpdb;
+    $a=get_option('crma121_approved_docs',[]);if(!is_array($a))return;
+    foreach($a as $id=>$revision){
+        if((int)$id===(int)$new_id)continue;
+        $body=$wpdb->get_var($wpdb->prepare('SELECT body FROM '.crma_table('documents').' WHERE id=%d',(int)$id));
+        if(!$body){unset($a[$id]);continue;}
+        $d=crma_doc_decode(crma_decrypt($body));
+        if(($d['source']??'')==='google_drive'&&($d['source_id']??'')===$source_id)unset($a[$id]);
+    }
+    update_option('crma121_approved_docs',$a,false);
+}

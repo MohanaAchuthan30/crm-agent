@@ -51,6 +51,7 @@ function crma118_save_profile($id,$model,$url,$key,$remove=false){
     update_option('crma118_profiles',$profiles,false);
     $cfg=crma_cfg();
     // Keep the active runtime compatible without enabling an inactive legacy profile.
+    if($id==='custom'&&crma_active_provider($cfg)===$id&&($old['custom_url']??'')!==$url){$cfg['ai_consent']=false;$cfg['ai_generation_optin']=false;update_option('crma_config',$cfg,false);delete_option('crma_ai_key');return true;}
     if(crma_active_provider($cfg)===$id&&empty($cfg['ai_consent'])===false){ $generation=!empty($cfg['ai_generation_optin']);$ok=crma118_activate($id,true);if($ok&&!$generation){$next=crma_cfg();$next['ai_generation_optin']=false;update_option('crma_config',$next,false);}return $ok; }
     return true;
 }
@@ -114,9 +115,9 @@ function crma118_test_drive(){
     $data=is_string($raw)?json_decode($raw,true):null;return is_array($data)&&isset($data['files'])&&is_array($data['files']);
 }
 function crma118_ai_ui($cfg){
-    echo '<h2>AI provider manager</h2><p>Save separate credentials for each provider. Test a saved profile before activating it. Tests send a synthetic message only; provider usage limits or charges may apply. Activate a saved provider for conversational replies using approved answers, catalogue entries and reviewed documents only. A connection test alone does not activate it.</p>';
-    $active=crma_active_provider($cfg);echo '<p><strong>Active:</strong> '.esc_html(crma_providers()[$active]??'Native knowledge engine').'</p>';
-    if(isset(crma118_external()[$active])&&empty($cfg['ai_generation_optin']))echo '<p><strong>Action required:</strong> Reactivate this provider to authorize conversational AI and approved knowledge excerpts.</p>';
+    echo '<h2>AI provider manager</h2><p>Save separate credentials for each provider. Test a saved profile before activating it. Tests send a synthetic message only; provider usage limits or charges may apply. Activate a saved provider for conversational replies using approved answers, catalogue entries and reviewed documents only. A connection test alone does not activate it. Use the activation checkbox in the same provider card when saving a key, or select the active provider below. Existing authorized activation is retained.</p>';
+    $active=crma_active_provider($cfg);$state=crma122_chat_state($cfg);echo '<p><strong>Selected:</strong> '.esc_html(crma_providers()[$active]??'Native knowledge engine').'</p>';
+    if($state['mode']==='activation_required')echo '<p><strong>Action required:</strong> Check the saved key and model, then activate this provider to authorize conversational AI and approved knowledge excerpts. A connection test alone does not activate chat.</p>';else if($state['external_ai'])echo '<p><strong>Conversational AI:</strong> Active for new sessions after visitor privacy acknowledgement.</p>';else echo '<p><strong>Chat mode:</strong> Local knowledge engine; no external model requests.</p>';
     $last=get_option('crma121_runtime',[]);if(is_array($last)&&($last['provider']??'')===$active&&($last['finger']??'')===crma118_fingerprint($active))echo '<p>Last live AI route: '.esc_html(!empty($last['ok'])?'Conversational reply generated':($last['detail']??'Fallback')).' · '.esc_html(gmdate('Y-m-d H:i',(int)$last['at'])).' UTC</p>';
     crma_form('ai118_activate');echo '<label>Active provider <select name="provider">';
     foreach(crma_providers() as $id=>$label)echo '<option value="'.esc_attr($id).'" '.selected($active,$id,false).'>'.esc_html($label).'</option>';
@@ -132,7 +133,7 @@ function crma118_ai_ui($cfg){
         crma_field('model','Model ID',$p['model']??$defaults[$id]);
         if($id==='custom')crma_field('custom_url','HTTPS chat completions URL',$p['custom_url']??'');
         if($id==='openrouter')echo '<p>Only openrouter/free or a :free model is allowed.</p>';
-        crma_field('api_key','New API key (blank keeps saved key)','','password');crma_end('Save / update');
+        crma_field('api_key','New API key (blank keeps saved key)','','password');echo '<p><label><input type="checkbox" name="activate_after_save"> Make this the active conversational AI. I authorize this provider to process service questions, redacted recent messages and approved business knowledge, and have updated the privacy notice.</label></p>';crma_end('Save / update');
         if($key!==''){
             crma118_reveal_form($id);
             crma_form('ai118_test');echo '<input type="hidden" name="provider" value="'.esc_attr($id).'">';crma_end('Test saved connection');

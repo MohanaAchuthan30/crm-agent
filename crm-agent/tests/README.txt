@@ -33,3 +33,14 @@ Staging integration:
 
 node tests/captcha119.test.js
 For database-backed REST regression on a disposable empty install: CRMA119_DISPOSABLE=YES wp eval-file tests/wp-staging119.php (run from a local copy of the development source, outside webroot). Never run on a live site.
+
+Version 1.2.2 regression additions:
+php tests/agent122.test.php
+php tests/integrations122.test.php
+node tests/chat122.test.js
+GitHub Actions runs the full PHP/JS suite and disposable WordPress/MySQL REST test
+before creating a release. This is a mocked Gemini transport, not a live-provider test.
+On staging, also activate and test each actual configured provider; verify approved
+document excerpts and multi-turn replies, local-only opt out, stale-cache
+configuration, rejected provider response, OTP delivery, payment test mode,
+Site Kit/GA4/GSC/Drive access, widget styling and historical message access.
