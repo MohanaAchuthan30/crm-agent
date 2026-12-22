@@ -38,3 +38,21 @@ $out=crma121_generate('poster designs',[],[],['provider'=>'gemini'],[],$docs,$de
 check121($out==='We design event posters. What is your audience?'&&$mock_count===$before+2&&$budget===1,'one budgeted repair returns real provider reply');
 $mock_queue=['not valid JSON'];$before=$mock_count;
 check121(crma121_generate('poster designs',[],[],['provider'=>'gemini'],[],$docs,$detail,function(){return false;})===null&&$mock_count===$before+1,'no retry without budget');
+
+foreach(['heyy','hii','hiii','heyyy','hellooo','Hey there!','Hiya','hey gud morning'] as $greeting){
+    check121(crma123_social($greeting),'informal greeting classified: '.$greeting);
+    check121(crma121_sources($greeting,$history,[],[],$docs)===[],'no company documents sent on pure greeting: '.$greeting);
+    $mock_queue=['{"intent":"social","reply":"Hey! Happy to chat. How can I help your business?","sources":[]}'];
+    $before=$mock_count;$detail='';
+    $out=crma121_generate($greeting,[],[],['provider'=>'gemini'],$history,$docs,$detail);
+    check121($out==='Hey! Happy to chat. How can I help your business?'&&$mock_count===$before+1&&$detail==='Response received','valid AI greeting passes unchanged: '.$greeting);
+    check121(strpos(crma123_fallback($greeting,'provider_error',[]),'Hello!')===0,'honest useful local fallback: '.$greeting);
+}
+check121(!crma123_social('heyy I need a poster design'),'mixed request not treated as pure greeting');
+check121(crma121_sources('heyy I need a poster design',[],[],[],$docs)[0]['id']==='d7p0','mixed greeting retrieves documents');
+check121(crma121_parse('{"intent":"social","reply":"We offer all services.","sources":[]}',[],'hii',$reason)===null&&$reason==='Unapproved claim in social reply','social claim rejected with precise reason');
+check121(crma121_parse('{"intent":"social","reply":"Hello!","sources":[]}',[],'poster design',$reason)===null&&$reason==='Social intent does not match visitor message','social cannot bypass business grounding');
+$mock_queue=['{"intent":"answer","reply":"We can help.","sources":[]}'];$detail='';
+check121(crma121_generate('poster design',[],[],['provider'=>'gemini'],[],$docs,$detail)===null&&$detail==='Invalid conversational response: Answer missing approved source citations','diagnostics identify missing citations without logging provider response');
+$mock_queue=['garbage'];$detail='';
+check121(crma121_generate('hii',[],[],['provider'=>'gemini'],[],$docs,$detail)===null&&$detail==='Invalid conversational response: Invalid JSON or response structure','malformed JSON gets specific diagnostic');

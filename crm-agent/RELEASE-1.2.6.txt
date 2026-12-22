@@ -1,0 +1,24 @@
+CRM Agent V1.2.6 — informal greeting and response validation repair
+Developer: Mohana Achuthan
+
+Live WordPress diagnostics reported Invalid conversational response with
+Gemini selected and active. V1.2.5 recognized only exact greeting spellings
+such as hi, hey and hello, so valid social model replies for heyy and hii
+were rejected by the local intent validator. The same classifier caused
+the local fallback to miss those greetings. Raw provider output was not
+retained, so the precise rejected JSON from the live request is unknown.
+
+- Recognize common elongated greetings and informal variants, with strict
+  whole-message matching; mixed greeting + service questions still retrieve
+  approved knowledge and require source citations.
+- Pass explicit social-only classification guidance to the selected external
+  model for pure greetings; retain real model-generated reply and no sources.
+- Local greeting fallback remains useful and truthfully labeled if API fails.
+- Record precise non-sensitive rejection reason (malformed JSON, content
+  guard, incorrect social intent, missing citations, unknown source ID).
+- No relaxed privacy, consent, rate, price, business scope or source guards.
+- All provider transports share this correction.
+
+New PHP regression cases prove the two reported spellings against each
+adapter's mocked API transport and test local fallback, mixed service intent,
+citation and diagnostics. GitHub CI must pass before publication.

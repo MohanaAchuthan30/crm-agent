@@ -1,6 +1,6 @@
 <?php
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
-define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.5');
+define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.6');
 $options=[];$calls=[];$http=200;$response='';$site_title='Sample Studio';
 function get_bloginfo($key,$filter='raw'){global $site_title;return $key==='name'?$site_title:'';}
 function add_action(...$args){} function get_option($k,$d=false){global $options;return $options[$k]??$d;}
@@ -35,6 +35,12 @@ foreach(['gemini','openai','anthropic','groq','openrouter','custom'] as $p){
     ck($out===json_decode($reply,true)['reply'],'grounded transport '.$p);
     [$endpoint,$req]=end($calls);ck($req['redirection']===0&&strpos($req['body'],'Instagram campaign creative')!==false,'approved text sent '.$p);
     ck(strpos($req['body'],'Need event artwork')!==false,'same session history '.$p);
+    $social='{"intent":"social","reply":"Hey! How can I help your business?","sources":[]}';
+    $response=json_encode($p==='gemini'?['candidates'=>[['content'=>['parts'=>[['text'=>$social]]]]]]:($p==='anthropic'?['content'=>[['text'=>$social]]]:['choices'=>[['message'=>['content'=>$social]]]]));
+    foreach(['heyy','hii'] as $hello){
+        $out=crma121_generate($hello,[],[],$cfg,[],$docs,$detail);
+        ck($out===json_decode($social,true)['reply']&&$detail==='Response received','informal live greeting transport '.$p.' '.$hello);
+    }
     $http=429;$before=count($calls);ck(crma121_generate('poster designs',[],[],$cfg,[],$docs,$detail,function(){return true;})===null&&$detail==='Provider HTTP 429'&&count($calls)===$before+1,'quota failure '.$p);$http=200;
 }
 $cfg=crma_cfg();$cfg['ai_generation_optin']=false;

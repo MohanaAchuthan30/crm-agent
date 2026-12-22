@@ -47,7 +47,7 @@ checks={
 'refused backup uses 4xx':"['response'=>403]" in m and "['response'=>409]" in m,
 'refused download uses 404':"wp_die('Document not found.','',['response'=>404])" in m,
 'backup includes profile and CAPTCHA options':"'crma118_profiles'" in m and "'crma119_captcha_secret'" in m,
-'version 1.2.5':"Version: 1.2.5" in b,
+'version 1.2.6':"Version: 1.2.6" in b,
 'portable author credit':"Author: Mohana Achuthan" in b,
 'current site title read from WordPress':"get_bloginfo('name','raw')" in (p/'agent121.php').read_text(),
 'no change in schema':"const CRMA_SCHEMA=1" in c,
