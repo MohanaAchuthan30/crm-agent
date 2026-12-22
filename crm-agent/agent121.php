@@ -218,8 +218,14 @@ function crma127_concepts($text){
     return $out;
 }
 function crma127_lang($m){
-    foreach(['ta'=>'Tamil','hi'=>'Devanagari','kn'=>'Kannada','te'=>'Telugu','ml'=>'Malayalam'] as $code=>$script)if(preg_match('/\p{'.$script.'}/u',$m))return $code;
-    return 'en';
+    // Shared punctuation (for example the Hindi danda) can have several script
+    // extensions. Count letters in the actual Script property, not extensions.
+    $best='en';$max=0;
+    foreach(['ta'=>'Tamil','hi'=>'Devanagari','kn'=>'Kannada','te'=>'Telugu','ml'=>'Malayalam'] as $code=>$script){
+        $count=preg_match_all('/(?=\p{L})\p{sc='.$script.'}/u',$m);
+        if($count>$max){$best=$code;$max=$count;}
+    }
+    return $best;
 }
 function crma127_followup($m){return (bool)preg_match('/(?:அது|அதன்|மேலும்|ஆம்|इसका|उसका|इसके|हाँ|और बताइए|ಅದರ|ಅದು|ಹೌದು|దాని|అవును|അതിന്റെ|അതെ)/u',$m)||crma127_is_price($m);}
 function crma127_is_price($m){return in_array('price',crma127_concepts($m),true);}
