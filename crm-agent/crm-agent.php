@@ -2,14 +2,15 @@
 /**
  * Plugin Name: CRM Agent
  * Description: Native business-only CRM workspace and opt-in consultation widgets.
- * Version: 1.2.3
+ * Version: 1.2.4
+ * Author: M. Achuthan
  * Requires at least: 5.8
  * Update URI: https://crm-agent.invalid/standalone
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
  */
 if (!defined('ABSPATH')) exit;
-const CRMA_VERSION = '1.2.3';
+const CRMA_VERSION = '1.2.4';
 require_once __DIR__.'/core.php';
 require_once __DIR__.'/security119.php';
 require_once __DIR__.'/privacy119.php';

@@ -1,7 +1,8 @@
 <?php
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
-define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.3');
-$options=[];$calls=[];$http=200;$response='';
+define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.4');
+$options=[];$calls=[];$http=200;$response='';$site_title='Sample Studio';
+function get_bloginfo($key,$filter='raw'){global $site_title;return $key==='name'?$site_title:'';}
 function add_action(...$args){} function get_option($k,$d=false){global $options;return $options[$k]??$d;}
 function update_option($k,$v,$a=null){global $options;$options[$k]=$v;return true;}
 function delete_option($k){global $options;unset($options[$k]);}
@@ -63,4 +64,24 @@ $response=json_encode(['promptFeedback'=>['blockReason'=>'SAFETY']]);
 ck(crma_provider_call(['provider'=>'gemini'],'synthetic','test',null,$detail,2048)===null&&$detail==='Provider declined content','provider safety decline distinguished');
 ck(!crma123_number_safe('Would 5000 be okay?','clarify'),'ambiguous numeric amount refused');
 ck(crma123_number_safe('Would you need 2 posters in A4?','clarify'),'ordinary quantity and format allowed');
+// Simulate independent option stores. This does not replace a two-site WordPress staging test.
+$siteA=$options;$site_title='Northwind Studio';
+ck(crma124_site_title()==='Northwind Studio','site A title');
+ck(crma118_secret('gemini')==='synthetic-gemini','site A key retained');
+$options=[];$site_title='Harbor &amp; Co';
+ck(crma124_site_title()==='Harbor & Co','site B title decoded');
+ck(crma118_secret('gemini')==='','site B has no inherited key');
+ck(!crma122_chat_state(crma_cfg())['external_ai'],'fresh site cannot silently activate external AI');
+ck(crma118_save_profile('gemini','test-model','','separate-site-key'),'site B independent provider profile');
+ck(crma118_activate('gemini',true),'site B owner authorizes provider');
+ck(crma118_secret('gemini')==='separate-site-key','site B separate key');
+$response=json_encode(['candidates'=>[['content'=>['parts'=>[['text'=>$reply]]]]]]);
+$detail='';$out=crma121_generate('poster design',[],[],crma_cfg(),[],$docs,$detail);
+ck(is_string($out),'site B conversational response');
+[$endpoint,$req]=end($calls);
+ck($req['headers']['x-goog-api-key']==='separate-site-key','site B uses only its own key');
+ck(strpos($req['body'],'Harbor & Co')!==false&&strpos($req['body'],'Northwind Studio')===false,'site B sends only current title');
+$options=$siteA;$site_title='Northwind Studio';
+ck(crma118_secret('gemini')==='synthetic-gemini','site A remains independent');
+$site_title='<b></b>';ck(crma124_site_title()==='This website','blank title fallback');
 echo "$n checks passed\n";

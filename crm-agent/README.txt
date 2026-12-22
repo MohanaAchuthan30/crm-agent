@@ -1,6 +1,7 @@
-CRM Agent 1.2.3 — see RELEASE-1.2.3.txt for changes.
+CRM Agent 1.2.4 — see RELEASE-1.2.4.txt for changes.
+Developer: M. Achuthan.
 === CRM Agent ===
-Stable tag: 1.2.1
+Stable tag: 1.2.4
 Requires PHP: 7.4
 Credential Manager & Knowledge File Management — staging release.
 

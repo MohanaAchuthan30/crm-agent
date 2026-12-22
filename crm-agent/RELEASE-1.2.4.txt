@@ -1,0 +1,41 @@
+CRM Agent V1.2.4 — portable site setup and developer credit
+Developer: M. Achuthan
+Status: release candidate; GitHub PHP/WordPress CI pending.
+
+Changes
+- Add developer credit in WordPress plugin header. Retain CRM Agent as product name.
+- Remove the old site-specific test repository example. No business name or
+  domain from a previous deployment is embedded in the runtime or source.
+- Read the current WordPress site title at render and use it as identity
+  context, not proof of services, in authorized external AI calls.
+- Overview displays the current website and local setup status: provider
+  authorization, privacy page, approved knowledge, and widget enablement.
+- New sites retain secure native-only/disabled defaults. Each independent
+  WordPress install creates its own database records and encryption key.
+  API keys and consent are not copied or activated automatically.
+- Existing site records, credentials, widget configuration and approvals
+  are not overwritten. No database schema change.
+
+New site checklist
+1. Install the standalone ZIP and activate CRM Agent.
+2. Publish a privacy page describing the selected external provider.
+3. Save that site's own provider key/model; test connection and conversation;
+   authorize and activate the provider.
+4. Upload/import and review that business's own knowledge and service pricing.
+5. Configure placement and enable the widget; open a fresh visitor chat and
+   verify the AI response label. Visitors do not need to supply API keys.
+6. Configure a trusted GitHub release repository separately if desired.
+Optional integrations, payments (test only), mail and Drive require their own
+site-specific configuration and compatible hosting. Do not share a database
+or transplant a CRM backup between unrelated businesses.
+
+Local verification
+- 35 static assertions; lexical/delimiter checks across 31 PHP files (not PHP lint).
+- 59 JavaScript assertions across four suites; all JS files pass node --check.
+- Runtime-only ZIP created and checked by build_release.py.
+- Case-insensitive source scan found no previous business name/domain.
+- New PHP mock tests for two separate option stores, independent provider
+  keys, fresh-install native mode, sanitized site title and actual request routing.
+- Disposable WordPress regression adds fresh-install assertions.
+PHP CLI is unavailable here, so PHP tests and real independent-site live AI
+verification are NOT claimed. Run GitHub Actions v1.2.4 before release.

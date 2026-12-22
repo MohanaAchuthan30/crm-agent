@@ -28,25 +28,25 @@ $n=0;
 function ck($yes,$label){global $n;if(!$yes)throw new RuntimeException($label);echo 'PASS '.$label.PHP_EOL;$n++;}
 function release_fixture($version='1.2.1') {
     return ['draft'=>false,'prerelease'=>false,'tag_name'=>'v'.$version,'assets'=>[
-        ['name'=>'crm-agent-v'.$version.'-standalone.zip','state'=>'uploaded','size'=>123,'digest'=>'sha256:'.str_repeat('a',64),'browser_download_url'=>'https://github.com/BigBox/CRM/releases/download/v'.$version.'/crm-agent-v'.$version.'-standalone.zip']
+        ['name'=>'crm-agent-v'.$version.'-standalone.zip','state'=>'uploaded','size'=>123,'digest'=>'sha256:'.str_repeat('a',64),'browser_download_url'=>'https://github.com/ExampleOwner/CRM/releases/download/v'.$version.'/crm-agent-v'.$version.'-standalone.zip']
     ]];
 }
-ck(crma120_repo('https://github.com/BigBox/CRM/')==='bigbox/crm','repository URL normalization');
-ck(crma120_repo('bigbox/crm')==='bigbox/crm','owner/repo shorthand');
+ck(crma120_repo('https://github.com/ExampleOwner/CRM/')==='exampleowner/crm','repository URL normalization');
+ck(crma120_repo('exampleowner/crm')==='exampleowner/crm','owner/repo shorthand');
 foreach(['http://github.com/a/b','https://evil.test/a/b','https://github.com/a/b?x=1','https://github.com/a/../b','a/.','a/..','https://github.com/a/b/releases','https://github.com@evil.test/a/b','https://github.com/a/b#x','a/b.git'] as $url) ck(crma120_repo($url)==='','bad repository rejected '.$url);
 ck(crma120_version('v1.2.10')==='1.2.10','numeric version components');
 foreach(['v1.2.1-beta','v01.2.3','1.2','v1.2.3/evil','v1.2.3+dev'] as $tag) ck(crma120_version($tag)==='','invalid stable tag rejected '.$tag);
 $r=release_fixture();
-$valid=crma120_parse_release($r,'bigbox/crm');ck($valid['version']==='1.2.1','valid release parsed');
-foreach(['draft'=>true,'prerelease'=>true,'tag_name'=>'v1.2.1-beta'] as $k=>$v){$bad=$r;$bad[$k]=$v;ck(crma120_parse_release($bad,'bigbox/crm')===null,'reject '.$k);}
-foreach(['name'=>'crm-agent-source.zip','state'=>'new','size'=>6000001,'digest'=>null,'browser_download_url'=>'https://evil.test/crm.zip'] as $k=>$v){$bad=$r;$bad['assets'][0][$k]=$v;ck(crma120_parse_release($bad,'bigbox/crm')===null,'invalid asset '.$k);}
-$bad=$r;$bad['assets'][]=$bad['assets'][0];ck(crma120_parse_release($bad,'bigbox/crm')===null,'duplicate asset rejected');
-ck(!crma120_save_repo('bigbox/crm',false),'owner must confirm source');
-$allowed=false;ck(!crma120_save_repo('bigbox/crm',true),'permission required');$allowed=true;
-ck(crma120_save_repo('bigbox/crm',true),'trusted repo saved');
+$valid=crma120_parse_release($r,'exampleowner/crm');ck($valid['version']==='1.2.1','valid release parsed');
+foreach(['draft'=>true,'prerelease'=>true,'tag_name'=>'v1.2.1-beta'] as $k=>$v){$bad=$r;$bad[$k]=$v;ck(crma120_parse_release($bad,'exampleowner/crm')===null,'reject '.$k);}
+foreach(['name'=>'crm-agent-source.zip','state'=>'new','size'=>6000001,'digest'=>null,'browser_download_url'=>'https://evil.test/crm.zip'] as $k=>$v){$bad=$r;$bad['assets'][0][$k]=$v;ck(crma120_parse_release($bad,'exampleowner/crm')===null,'invalid asset '.$k);}
+$bad=$r;$bad['assets'][]=$bad['assets'][0];ck(crma120_parse_release($bad,'exampleowner/crm')===null,'duplicate asset rejected');
+ck(!crma120_save_repo('exampleowner/crm',false),'owner must confirm source');
+$allowed=false;ck(!crma120_save_repo('exampleowner/crm',true),'permission required');$allowed=true;
+ck(crma120_save_repo('exampleowner/crm',true),'trusted repo saved');
 $http=['code'=>200,'body'=>json_encode($r)];
 $info=crma120_fetch(true);ck($info['state']==='ok','release fetched');
-ck($requests[0][0]==='https://api.github.com/repos/bigbox/crm/releases/latest','fixed GitHub endpoint');
+ck($requests[0][0]==='https://api.github.com/repos/exampleowner/crm/releases/latest','fixed GitHub endpoint');
 $nreq=count($requests);crma120_fetch();ck(count($requests)===$nreq,'release result cached');
 $update=crma120_update_data($info,'1.2.0');ck($update['new_version']==='1.2.1'&&!isset($update['autoupdate']),'new release not forced automatic');
 ck(crma120_update_data($info,'1.2.1')===false,'equal version no update');

@@ -26,6 +26,10 @@ function crma119_test_rest($route,$body=[],$token='') {
     $response=rest_do_request($r);
     return [$response->get_status(),$response->get_data()];
 }
+crma119_test_assert(crma_active_provider(crma_cfg())==='rules','fresh installation uses native provider');
+crma119_test_assert(crma118_secret('gemini')===''&&crma118_secret('openai')==='','fresh installation contains no API keys');
+crma119_test_assert(get_option('crma_enabled','0')==='0','fresh installation does not deploy public chat');
+crma119_test_assert(crma124_site_title()===get_bloginfo('name','raw'),'current WordPress site title detected');
 $old = get_option('crma_enabled','0');
 $old_checkout = get_option('crma_test_checkout','0');
 $old_proxy = get_option('crma119_trusted_proxies',[]);
