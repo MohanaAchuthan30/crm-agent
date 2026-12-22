@@ -3,7 +3,7 @@
  * Plugin Name: CRM Agent
  * Description: Native business-only CRM workspace and opt-in consultation widgets.
  * Version: 1.2.4
- * Author: M. Achuthan
+ * Author: Mohana Achuthan
  * Requires at least: 5.8
  * Update URI: https://crm-agent.invalid/standalone
  * Requires PHP: 7.4
