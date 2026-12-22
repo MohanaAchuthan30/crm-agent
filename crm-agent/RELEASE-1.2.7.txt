@@ -1,0 +1,52 @@
+CRM Agent V1.2.7 — transient API resilience and business acronym handling
+Developer: Mohana Achuthan
+
+V1.2.6 was installed and tested on the actual WordPress website. Both
+informal screenshot greetings produced real Gemini responses; a food
+brand poster request and follow-up were successful; pricing and scope
+guards behaved correctly. The recorded conversation had 18 messages.
+Live testing also exposed upstream HTTP 503 responses and a rejected
+industry response. The approved homepage did match the industry request.
+The rejected provider reply was not stored; its exact content is unknown.
+Source review found a numeric guard that mistakenly rejects D2C/B2B/B2C
+and similar ordinary acronyms even when they occur in approved documents.
+
+Changes:
+- Permit common non-monetary business/design acronyms D2C, B2B, B2C,
+  2D and 3D without permitting arbitrary figures, currency or prices.
+- Distinguish numeric, currency, URL/markup, raw source/redaction,
+  scope/privacy and length/encoding rejection reasons.
+- One bounded retry on provider HTTP 502, 503 or 504, or received-invalid
+  text. The same approved context and same authorized profile are used.
+  A fresh authorization/session/profile fingerprint and global quota check
+  precede the retry. No retry for 429, invalid credentials, TLS or safety.
+  Total call count remains at most two. Local fallback remains described
+  honestly in the response if provider failure persists. This cannot fix provider downtime.
+- Six adapter transport tests cover retry success, repeated failure, denied
+  retry, no auth/quota retry, and same context checks.
+
+GitHub CI and a new live verification are required before claiming V1.2.7
+is ready for a production update. Existing V1.2.6 was deployed and tested.
+
+Rebuilt candidate — multilingual and conversation inbox upgrade:
+- Remove the public AI engine/provider response strip altogether. Provider
+  diagnostics remain in the WordPress admin. The explicit privacy consent
+  still identifies the external processor when enabled (not the model).
+- Match common Tamil, Hindi, Kannada, Telugu and Malayalam business terms
+  against approved English and same-language reference material; preserve
+  combining characters, recognize greetings and price follow-ups, and
+  instruct the provider to translate approved facts into the user's language.
+  Known-script service failures and scope declines use localized, honest
+  responses. This is not a universal semantic translation/search engine.
+- Block unsupported numeric amounts written in non-Latin numerals as well.
+- Conversation inbox and session detail show customer-shared name/business
+  labels, including anonymous chats. Conservative explicit introductions and
+  the existing guided business-name step are recognized from encrypted user
+  messages; no separate PII record or schema migration. Labels are unverified,
+  not inferred from AI replies, and do not establish private-record access.
+  Common English and five Indian-language introductions are recognized.
+- Add 30 language/provider transport pairings (mocked), cross-language
+  document/safety checks and a disposable WordPress inbox regression.
+- Real V1.2.6 Tamil and Kannada replies were observed; Hindi fell back to
+  English. V1.2.7 must pass GitHub CI and be deployed to retest these fixes
+  against the real configured provider. No API keys are in the source.

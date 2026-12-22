@@ -42,4 +42,4 @@
 
 .crma-widget .crma-captcha{width:100%;max-width:100%;min-width:0;overflow:hidden;margin:8px 0}.crma-widget .crma-auth small{display:block;margin:4px 0;color:inherit}
 
-.crma-widget .crma-engine-status{margin:0;padding:4px 14px;font-size:11px;line-height:1.4;color:var(--crma-text,#32403d);opacity:.8;flex-shrink:0}.crma-widget [hidden]{display:none!important}
+.crma-widget [hidden]{display:none!important}

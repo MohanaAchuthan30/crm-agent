@@ -35,7 +35,7 @@ function crma_ip() {
 }
 function crma_session($r){global $wpdb;$token=$r->get_header('x-crma-session');if(!preg_match('/^[a-f0-9]{64}$/D',(string)$token))return null;$t=crma_table('sessions');return $wpdb->get_row($wpdb->prepare("SELECT * FROM $t WHERE token=%s AND expires>%d",crma_hash($token),time()));}
 function crma_event($s,$name){global $wpdb;$wpdb->insert(crma_table('events'),['session_id'=>(int)$s->id,'customer'=>(int)$s->customer,'name'=>$name,'created'=>time()]);}
-function crma_start($r){global $wpdb;if(!crma119_ip('start',120))return crma_error('Please try later.',429);if($r->get_param('consent')!==true)return crma_error('Privacy acknowledgement required.');$cfg=crma_cfg();$provider=crma_active_provider($cfg);$policy='storage-v1'; $state=crma122_chat_state($cfg);if($r->get_param('external_ai')===true){if(!$state['external_ai']||($r->get_param('external_provider')!==$provider||$r->get_param('external_policy')!==$state['policy']))return crma_error('AI settings changed. Review the current privacy options and try again.',409);$policy=crma122_policy($provider);}$token=bin2hex(random_bytes(32));if(!$wpdb->insert(crma_table('sessions'),['token'=>crma_hash($token),'customer'=>0,'expires'=>time()+86400]))return crma_error();$s=(object)['id'=>$wpdb->insert_id,'customer'=>0];if(!$wpdb->insert(crma_table('consents'),['session_id'=>$s->id,'policy'=>$policy,'created'=>time()])){$wpdb->delete(crma_table('sessions'),['id'=>$s->id]);return crma_error();}crma_event($s,'chat_started');return ['token'=>$token,'external_ai'=>$policy!=='storage-v1','provider'=>$provider];}
+function crma_start($r){global $wpdb;if(!crma119_ip('start',120))return crma_error('Please try later.',429);if($r->get_param('consent')!==true)return crma_error('Privacy acknowledgement required.');$cfg=crma_cfg();$provider=crma_active_provider($cfg);$policy='storage-v1'; $state=crma122_chat_state($cfg);if($r->get_param('external_ai')===true){if(!$state['external_ai']||($r->get_param('external_provider')!==$provider||$r->get_param('external_policy')!==$state['policy']))return crma_error('Chat settings changed. Review the current privacy options and try again.',409);$policy=crma122_policy($provider);}$token=bin2hex(random_bytes(32));if(!$wpdb->insert(crma_table('sessions'),['token'=>crma_hash($token),'customer'=>0,'expires'=>time()+86400]))return crma_error();$s=(object)['id'=>$wpdb->insert_id,'customer'=>0];if(!$wpdb->insert(crma_table('consents'),['session_id'=>$s->id,'policy'=>$policy,'created'=>time()])){$wpdb->delete(crma_table('sessions'),['id'=>$s->id]);return crma_error();}crma_event($s,'chat_started');return ['token'=>$token,'external_ai'=>$policy!=='storage-v1','provider'=>$provider];}
 function crma_safe_contact($v,$n){return is_string($v)?sanitize_text_field(substr($v,0,$n)):'';}
 function crma_email($r){$raw=$r->get_param('email');if(!is_string($raw))return ''; $e=strtolower(trim($raw));return strlen($e)<=254&&is_email($e)?$e:'';}
 function crma_request_otp($r, $s) {
@@ -136,7 +136,11 @@ function crma_chat($r,$s){
  if($route==='ai'){
    if(!crma_limit('ai-global',100,3600))$route='rate_limited';
    else{
-     $answer=crma121_generate($m,$rows,$services,$cfg,crma121_history($s),$docs=crma121_approved_documents(),$detail,function(){return crma_limit('ai-global',100,3600);});
+     $finger=crma118_fingerprint($cfg['provider']);
+     $answer=crma121_generate($m,$rows,$services,$cfg,crma121_history($s),$docs=crma121_approved_documents(),$detail,function()use($cfg,$s,$finger){
+         $current=crma122_chat_state(crma_cfg());
+         return $current['external_ai']&&$current['provider']===$cfg['provider']&&hash_equals($finger,crma118_fingerprint($cfg['provider']))&&crma121_session_consent($s,$cfg['provider'])&&crma_limit('ai-global',100,3600);
+     });
      if($answer!==null){if($detail==='Provider scope decline')$route='scope_guard';else $engine=$cfg['provider'];}else $route='provider_error';
    }
  }
@@ -146,6 +150,8 @@ function crma_chat($r,$s){
    if($answer===null&&$cfg['provider']==='browser'){$answer=crma_local_answer($r->get_param('local_faq_id'),$rows);if($answer!==null)$engine='browser';}
    if($answer===null)$answer=crma121_local_document($m,$docs??crma121_approved_documents());
  }
+ // Without external translation, do not present an English local match as a translated answer.
+ if($engine==='native'&&is_string($answer)&&crma127_lang($m)!=='en'&&crma127_lang($answer)!==crma127_lang($m))$answer=null;
  if($answer===null&&!$blocked&&preg_match('/^(?:what(?: is|s|\x27s) your name|who are you)[.!? ]*$/iD',$m))$answer='I am '.$cfg['name'].', your business consultation assistant. How can I help?';
  if($answer===null&&!$blocked&&preg_match('/^(?:(?:hi|hey|hello)[ ,.!?]*)?(?:g(?:oo|u)d (?:morning|afternoon|evening))[.!? ]*$/iD',$m))$answer='Hello! How can I help with your business today?';
  if($answer===null){

@@ -94,6 +94,19 @@ try {
         remove_filter('pre_http_request',$fake_model,10);
         crma118_save_profile('gemini','','','',true);
     }
+    // Identity is derived from the encrypted user transcript, never a model or global cache.
+    [$status]=crma119_test_rest('chat',['message'=>'My name is Mira Rao, my business is Cedar Studio.'],$tokens[3]);
+    crma119_test_assert($status===200,'anonymous introduction stored');
+    $session_id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM '.crma_table('sessions').' WHERE token=%s',crma_hash($tokens[3])));
+    $other_id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM '.crma_table('sessions').' WHERE token=%s',crma_hash($tokens[4])));
+    crma119_test_assert(crma127_session_labels($session_id)===['name'=>'','business'=>''],'non-admin cannot derive identity labels');
+    $old_user=get_current_user_id();$admins=get_users(['role'=>'administrator','number'=>1,'fields'=>'ID']);wp_set_current_user((int)$admins[0]);
+    try{
+      crma119_test_assert(crma127_session_labels($session_id)===['name'=>'Mira Rao','business'=>'Cedar Studio'],'admin sees derived identity from transcript');
+      crma119_test_assert(crma127_session_labels($other_id)===['name'=>'','business'=>''],'identity remains isolated to original session');
+      ob_start();try{crma116_history();$inbox=ob_get_contents();}finally{ob_end_clean();}
+      crma119_test_assert(strpos($inbox,'Mira Rao')!==false&&strpos($inbox,'Cedar Studio')!==false,'names and business visible in conversation inbox');
+    }finally{wp_set_current_user($old_user);}
     $email='synthetic-one@example.test';
     [$status]=crma119_test_rest('otp',['email'=>$email],$tokens[0]);
     crma119_test_assert($status===200,'victim OTP requested');

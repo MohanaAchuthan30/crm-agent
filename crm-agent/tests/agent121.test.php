@@ -56,3 +56,9 @@ $mock_queue=['{"intent":"answer","reply":"We can help.","sources":[]}'];$detail=
 check121(crma121_generate('poster design',[],[],['provider'=>'gemini'],[],$docs,$detail)===null&&$detail==='Invalid conversational response: Answer missing approved source citations','diagnostics identify missing citations without logging provider response');
 $mock_queue=['garbage'];$detail='';
 check121(crma121_generate('hii',[],[],['provider'=>'gemini'],[],$docs,$detail)===null&&$detail==='Invalid conversational response: Invalid JSON or response structure','malformed JSON gets specific diagnostic');
+
+$industry=[['id'=>'d1p0','kind'=>'document','title'=>'Company profile','text'=>'D2C, B2B and B2C businesses and e-commerce.']];
+check121(crma121_parse('{"intent":"answer","reply":"We work with D2C, B2B and B2C brands.","sources":["d1p0"]}',$industry,'What industries do you work with?',$reason)==='We work with D2C, B2B and B2C brands.','approved industry acronyms not mistaken for prices');
+check121(crma121_parse('{"intent":"answer","reply":"We charge 5000 for D2C brands.","sources":["d1p0"]}',$industry,'What industries do you work with?',$reason)===null&&$reason==='Reply contains unsupported numeric content','price without currency remains refused');
+check121(crma121_parse('{"intent":"answer","reply":"We charge ₹5000.","sources":["d1p0"]}',$industry,'How much?',$reason)===null&&$reason==='Reply contains unverified currency or monetary amount','currency guard diagnostics');
+check121(crma121_parse('{"intent":"answer","reply":"Visit https://example.test.","sources":["d1p0"]}',$industry,'What do you do?',$reason)===null&&$reason==='Reply contains markup or external link','link guard diagnostics');
