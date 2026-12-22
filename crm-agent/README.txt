@@ -1,7 +1,8 @@
-CRM Agent 1.2.7 — see RELEASE-1.2.7.txt for changes.
+AI-only conversation update: Activate an authorized generative provider for natural chat. No provider or unapproved request yields an availability notice, not a scripted assistant reply. Requirement, verification and checkout workflow notices are system UI.
+CRM Agent 1.2.8 — see RELEASE-1.2.8.txt for changes.
 Developer: Mohana Achuthan.
 === CRM Agent ===
-Stable tag: 1.2.7
+Stable tag: 1.2.8
 Requires PHP: 7.4
 Credential Manager & Knowledge File Management — staging release.
 

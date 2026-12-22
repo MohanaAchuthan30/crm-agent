@@ -12,14 +12,13 @@ function crma122_chat_state($cfg){
         elseif(empty($cfg['ai_consent'])||empty($cfg['ai_generation_optin']))$reason='owner_authorization';
     }
     $ready=$external&&$reason==='';
-    return ['provider'=>$id,'label'=>crma_providers()[$id]??'Native knowledge engine','external_ai'=>$ready,'mode'=>$ready?'ai':($external?'activation_required':($id==='browser'?'browser':'native')),'reason'=>$reason,'policy'=>$ready?crma122_policy($id):'storage-v1','version'=>CRMA_VERSION,'privacy_url'=>get_privacy_policy_url()?:home_url('/')];
+    return ['provider'=>$id,'label'=>crma_providers()[$id]??'Forms only','external_ai'=>$ready,'mode'=>$ready?'ai':($external?'activation_required':($id==='browser'?'browser':'native')),'reason'=>$reason,'policy'=>$ready?crma122_policy($id):'storage-v1','version'=>CRMA_VERSION,'privacy_url'=>get_privacy_policy_url()?:home_url('/')];
 }
 function crma122_policy($id){
     // Restrict custom consent to the destination that was disclosed. Fits varchar(30).
-    return $id==='custom'?'ai-custom-'.substr(hash('sha256',(string)(crma118_profile($id)['custom_url']??'')),0,20):'storage-ai-'.$id.'-v2';
+    return $id==='custom'?'ai3-custom-'.substr(hash('sha256',(string)(crma118_profile($id)['custom_url']??'')),0,19):'storage-ai-'.$id .'-v3';
 }
-function crma122_route($state,$requested,$requestedProvider,$consented,$blocked,$allowed){
-    if($blocked)return 'scope_guard';
+function crma122_route($state,$requested,$requestedProvider,$consented,$allowed){
     if($state['mode']==='activation_required')return 'activation_required';
     if(!$state['external_ai'])return $state['mode'];
     if($requested!==true)return 'local_only';
@@ -29,7 +28,7 @@ function crma122_route($state,$requested,$requestedProvider,$consented,$blocked,
     return 'ai';
 }
 function crma122_route_label($route){
-    return ['activation_required'=>'Provider needs owner activation or valid credentials','local_only'=>'Visitor selected local-only chat','provider_changed'=>'Provider changed; new consent required','consent_required'=>'Session lacks current provider consent','rate_limited'=>'Hourly AI limit reached','scope_guard'=>'Local privacy or scope guard','provider_error'=>'Provider failed or returned an invalid reply','browser'=>'Browser knowledge matching','native'=>'Native knowledge engine','ai'=>'Conversational reply generated'][$route]??'Local knowledge engine';
+    return ['activation_required'=>'Provider needs owner activation or valid credentials','local_only'=>'Visitor selected local-only chat','provider_changed'=>'Provider changed; new consent required','consent_required'=>'Session lacks current provider consent','rate_limited'=>'Hourly AI limit reached','provider_error'=>'Provider failed or returned an invalid reply','browser'=>'Forms only','native'=>'Forms only','ai'=>'Conversational reply generated'][$route]??'Forms only';
 }
 function crma122_status($provider,$route,$detail=''){
     if(!isset(crma118_external()[$provider]))return;

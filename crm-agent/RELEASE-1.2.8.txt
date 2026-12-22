@@ -1,0 +1,23 @@
+CRM Agent 1.2.8 — AI-only conversation release candidate
+No local chat reply, canned greeting, English/Indic intent dictionary, service
+alias list, language detector, rule-based identity extraction or typed shortcut.
+All conversational wording and interpretation come from the selected authorized
+generative provider. The model receives approved FAQ, catalogue and approved
+document revisions plus bounded redacted recent conversation. It chooses evidence
+and emits structured reply, citations, price intent and self-reported identity.
+The server validates structure, cited IDs, numeric constraints and literal
+identity values. Only verified catalogue prices are displayed separately.
+For larger corpora the same model selects relevant IDs from a bounded passage
+preview index, then receives the selected full passages. This uses two calls;
+the compact previews can miss relevant material, and oversized indexes fail
+with a diagnostic rather than silently discarding data. Smaller providers may
+have stricter context limits. Citation validation is not proof of factual accuracy.
+No AI available / consent withheld / provider unavailable: form controls and
+non-conversational status only, never a fabricated assistant message.
+Names and businesses voluntarily shared may be processed by the selected provider
+with updated session consent and encrypted in chat metadata. Existing transcript
+labels are not automatically backfilled. Old sessions need a new acknowledgement.
+No schema change; saved provider profiles, reviewed docs and CRM records retained.
+Form labels, authentication, transaction validation and system prompts remain.
+Release workflow requires PHP lint, CLI and disposable WordPress regressions before
+publishing. This candidate has not been deployed or tested with live API keys.

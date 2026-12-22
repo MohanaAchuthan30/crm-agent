@@ -71,7 +71,7 @@ try {
         $input=$payload['contents'][0]['parts'][0]['text']??'';
         crma119_test_assert(strpos($input,'Approved poster artwork')!==false,'approved document reached provider payload');
         crma119_test_assert(strpos($input,'PRIVATE-SYNTHETIC-MARKER')===false,'unapproved document excluded from provider payload');
-        $response=wp_json_encode(['intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0']]);
+        $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0']]);
         return ['headers'=>[],'body'=>wp_json_encode(['candidates'=>[['content'=>['parts'=>[['text'=>$response]]]]]]),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
     };
     add_filter('pre_http_request',$fake_model,10,3);
@@ -86,24 +86,31 @@ try {
         crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&$reply['answer']==='We create poster artwork for Instagram campaigns. What format would you prefer?','actual chat route returns provider reply without document dump');
         crma119_test_assert($model_calls===1,'single provider call');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'gemini'],$tokens[2]);
-        crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$model_calls===1,'old session cannot silently send to external provider');
+        crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$reply['answer']===null&&$model_calls===1,'old session cannot silently send to external provider');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'openai'],$new['token']);
-        crma119_test_assert($status===200&&$reply['route']==='provider_changed'&&$model_calls===1,'stale provider cannot route externally');
-        crma119_test_assert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.crma_table('messages'))>=6,'anonymous chat replies persisted');
+        crma119_test_assert($status===200&&$reply['route']==='provider_changed'&&$reply['answer']===null&&$model_calls===1,'stale provider cannot route externally');
+        crma119_test_assert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.crma_table('messages'))===4,'one AI reply and three user messages persisted without fabricated replies');
+        [$status,$intro]=crma119_test_rest('chat',['message'=>'My name is Mira Rao, my business is Cedar Studio.','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
+        crma119_test_assert($status===200&&$intro['route']==='ai','AI introduction persisted');
     }finally{
         remove_filter('pre_http_request',$fake_model,10);
         crma118_save_profile('gemini','','','',true);
     }
-    // Identity is derived from the encrypted user transcript, never a model or global cache.
+    // No API and blocked requests must not create an assistant message.
+    [$status,$noai]=crma119_test_rest('chat',['message'=>'Hello'],$tokens[4]);
+    crma119_test_assert($status===200&&$noai['answer']===null,'no scripted greetings without AI');
+    [$status,$blocked]=crma119_test_rest('chat',['message'=>'What is the weather?'],$tokens[4]);
+    crma119_test_assert($status===200&&$blocked['answer']===null,'blocked request never fabricates assistant text');
+    // Identity metadata originates from model extraction, validated against the visitor turn and encrypted within the session.
     [$status]=crma119_test_rest('chat',['message'=>'My name is Mira Rao, my business is Cedar Studio.'],$tokens[3]);
     crma119_test_assert($status===200,'anonymous introduction stored');
-    $session_id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM '.crma_table('sessions').' WHERE token=%s',crma_hash($tokens[3])));
+    $session_id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM '.crma_table('sessions').' WHERE token=%s',crma_hash($new['token'])));
     $other_id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM '.crma_table('sessions').' WHERE token=%s',crma_hash($tokens[4])));
-    crma119_test_assert(crma127_session_labels($session_id)===['name'=>'','business'=>''],'non-admin cannot derive identity labels');
+    crma119_test_assert(crma128_session_labels($session_id)===['name'=>'','business'=>''],'non-admin cannot derive identity labels');
     $old_user=get_current_user_id();$admins=get_users(['role'=>'administrator','number'=>1,'fields'=>'ID']);wp_set_current_user((int)$admins[0]);
     try{
-      crma119_test_assert(crma127_session_labels($session_id)===['name'=>'Mira Rao','business'=>'Cedar Studio'],'admin sees derived identity from transcript');
-      crma119_test_assert(crma127_session_labels($other_id)===['name'=>'','business'=>''],'identity remains isolated to original session');
+      crma119_test_assert(crma128_session_labels($session_id)===['name'=>'Mira Rao','business'=>'Cedar Studio'],'admin sees provider-extracted validated identity');
+      crma119_test_assert(crma128_session_labels($other_id)===['name'=>'','business'=>''],'identity remains isolated to original session');
       ob_start();try{crma116_history();$inbox=ob_get_contents();}finally{ob_end_clean();}
       crma119_test_assert(strpos($inbox,'Mira Rao')!==false&&strpos($inbox,'Cedar Studio')!==false,'names and business visible in conversation inbox');
     }finally{wp_set_current_user($old_user);}

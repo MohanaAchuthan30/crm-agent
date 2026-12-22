@@ -50,3 +50,24 @@ Rebuilt candidate — multilingual and conversation inbox upgrade:
 - Real V1.2.6 Tamil and Kannada replies were observed; Hindi fell back to
   English. V1.2.7 must pass GitHub CI and be deployed to retest these fixes
   against the real configured provider. No API keys are in the source.
+
+
+AI-only revision (supersedes earlier localized fallback plans)
+- GitHub Actions run 8 passed lint and early regressions but failed the Hindi
+  fallback script test. Shared Unicode punctuation was misclassified; actual
+  Script-property letters now determine the dominant supported Indic script.
+- No scripted greetings, fallback answers, static native FAQ responses,
+  local document dumps or provider-decline replacements. Only validated
+  provider text enters the assistant bubble. No AI or failed validation:
+  a non-conversational UI status, not a bot message.
+- Exact approved catalogue prices are separate structured data displayed as
+  catalogue information, never appended to the AI message.
+- Guided requirements, verification and checkout notices remain deterministic
+  system controls, not conversational assistant replies. Forms remain usable
+  without AI; normal conversations require an activated generative provider.
+- Unanswered visitor messages still persist, but no synthetic agent turn is
+  written. Private existing historical messages are not rewritten.
+- Added frontend regression for failed/no-provider responses and catalogue
+  separation, PHP/WordPress regression for no generated answer and isolation.
+- No additional direct GitHub edits were performed for this revision. Upload
+  as one tested source archive and run CI before releasing.
