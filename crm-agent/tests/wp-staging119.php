@@ -71,7 +71,7 @@ try {
         $input=$payload['contents'][0]['parts'][0]['text']??'';
         crma119_test_assert(strpos($input,'Approved poster artwork')!==false,'approved document reached provider payload');
         crma119_test_assert(strpos($input,'PRIVATE-SYNTHETIC-MARKER')===false,'unapproved document excluded from provider payload');
-        $response=wp_json_encode(['intent'=>'answer','reply'=>'Happy to help with your event poster. What format would you prefer?','sources'=>['d'.$doc_id.'p0']]);
+        $response=wp_json_encode(['intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0']]);
         return ['headers'=>[],'body'=>wp_json_encode(['candidates'=>[['content'=>['parts'=>[['text'=>$response]]]]]]),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
     };
     add_filter('pre_http_request',$fake_model,10,3);
@@ -83,7 +83,7 @@ try {
         [$status,$new]=crma119_test_rest('start',['consent'=>true,'external_ai'=>true,'external_provider'=>'gemini','external_policy'=>$live['policy']]);
         crma119_test_assert($status===200&&$new['external_ai']===true,'session created with Gemini consent');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'Good morning, I need poster designs','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
-        crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&strpos($reply['answer'],'Approved poster artwork')!==false,'actual chat route returns provider plus grounded answer');
+        crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&$reply['answer']==='We create poster artwork for Instagram campaigns. What format would you prefer?','actual chat route returns provider reply without document dump');
         crma119_test_assert($model_calls===1,'single provider call');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'gemini'],$tokens[2]);
         crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$model_calls===1,'old session cannot silently send to external provider');

@@ -1,0 +1,29 @@
+CRM Agent V1.2.5 — conversational API output and knowledge grounding
+Developer: Mohana Achuthan
+
+- All configured external provider chats use the shared server-side generation
+  path. Relevant approved FAQ, catalogue and reviewed document passages,
+  current site title and recent same-session redacted visitor messages are
+  included in the request. No general web lookup is added.
+- The model must answer naturally using the supplied evidence. Validate source
+  IDs internally; never append raw source passages, raw metadata or the previous
+  Approved information block. Reject replies containing redaction markers.
+- For an explicit price enquiry, only cited approved catalogue prices can
+  be appended by the server. Document-only amounts need a confirmed quote
+  or an approved catalogue entry. Do not invent prices.
+- Retain context for short yes/no follow-ups; support general service discovery
+  from reviewed company profile/home/about/service documents.
+- Allow at most one quick format-repair retry after a received but invalid
+  reply, with another global quota check. No retry on API quota/network/safety
+  failures. Local fallback remains explicitly identified.
+- Saved-connection conversation test now checks the model's own generated
+  reply for a distinctive synthetic knowledge fact rather than a server-added
+  excerpt. Source IDs remain internal.
+- Existing owner activation, visitor authorization, redaction, approved
+  revisions and independent website configurations remain required. No
+  private customer records, keys, or unapproved documents are sent.
+
+Release candidate: locally available static and browser-JavaScript regression
+checks passed. PHP runtime and disposable WordPress staging tests must pass in
+GitHub Actions before publication. Live provider verification requires the
+site owner's saved key and actual website consent.

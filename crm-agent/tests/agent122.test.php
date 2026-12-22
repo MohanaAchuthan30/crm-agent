@@ -1,6 +1,6 @@
 <?php
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
-define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.4');
+define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.5');
 $options=[];$calls=[];$http=200;$response='';$site_title='Sample Studio';
 function get_bloginfo($key,$filter='raw'){global $site_title;return $key==='name'?$site_title:'';}
 function add_action(...$args){} function get_option($k,$d=false){global $options;return $options[$k]??$d;}
@@ -17,7 +17,7 @@ require __DIR__.'/../integrations.php';require __DIR__.'/../credentials118.php';
 $n=0;function ck($ok,$label){global $n;if(!$ok)throw new RuntimeException($label);$n++;echo "PASS $label\n";}
 $docs=[['id'=>8,'title'=>'Poster designs','text'=>'Event artwork and Instagram campaign creative.']];
 $rows=[];$services=[['id'=>5,'title'=>'Poster artwork','description'=>'Social media creative','price'=>120000]];
-$reply='{"intent":"answer","reply":"We can discuss artwork for your event. What format would you prefer?","sources":["d8p0"]}';
+$reply='{"intent":"answer","reply":"We create Instagram campaign artwork for events. What format would you prefer?","sources":["d8p0"]}';
 foreach(['gemini','openai','anthropic','groq','openrouter','custom'] as $p){
     $model=$p==='openrouter'?'openrouter/free':'test-model';$url=$p==='custom'?'https://example.test/chat':'';
     ck(crma118_save_profile($p,$model,$url,'synthetic-'.$p),'save '.$p);
@@ -32,10 +32,10 @@ foreach(['gemini','openai','anthropic','groq','openrouter','custom'] as $p){
     ck(crma122_route($state,true,$p,true,true,true)==='scope_guard','privacy guard '.$p);
     $response=json_encode($p==='gemini'?['candidates'=>[['content'=>['parts'=>[['text'=>$reply]]]]]]:($p==='anthropic'?['content'=>[['text'=>$reply]]]:['choices'=>[['message'=>['content'=>$reply]]]]));
     $detail='';$out=crma121_generate('Good morning, need poster designs',[],[],$cfg,['Need event artwork'],$docs,$detail);
-    ck(is_string($out)&&strpos($out,'Event artwork and Instagram campaign creative')!==false,'grounded transport '.$p);
+    ck($out===json_decode($reply,true)['reply'],'grounded transport '.$p);
     [$endpoint,$req]=end($calls);ck($req['redirection']===0&&strpos($req['body'],'Instagram campaign creative')!==false,'approved text sent '.$p);
     ck(strpos($req['body'],'Need event artwork')!==false,'same session history '.$p);
-    $http=429;ck(crma121_generate('poster designs',[],[],$cfg,[],$docs,$detail)===null&&$detail==='Provider HTTP 429','quota failure '.$p);$http=200;
+    $http=429;$before=count($calls);ck(crma121_generate('poster designs',[],[],$cfg,[],$docs,$detail,function(){return true;})===null&&$detail==='Provider HTTP 429'&&count($calls)===$before+1,'quota failure '.$p);$http=200;
 }
 $cfg=crma_cfg();$cfg['ai_generation_optin']=false;
 ck(crma122_chat_state($cfg)['mode']==='activation_required','saved key does not imply authorized generation');
@@ -52,6 +52,7 @@ ck(crma121_parse('{"intent":"social","reply":"Hello! I am here. How can I help?"
 ck(crma121_parse('{"intent":"clarify","reply":"Would you prefer A4 or A3 artwork?","sources":[]}',[],'poster')!==null,'valid format clarification accepted');
 ck(crma121_parse('{"intent":"clarify","reply":"We offer all services for ₹500, interested?","sources":[]}',[],'poster')===null,'invented price rejected');
 ck(crma121_sources('poster designing',[],[],[],$docs)[0]['id']==='d8p0','designing matches design');
+ck(crma121_sources('yes',['poster designs'],[],[],$docs)[0]['id']==='d8p0','short follow-up retains relevant context');
 ck(crma121_sources('meta ads',['poster designs'],[],[],$docs)===[],'new subject excludes irrelevant prior knowledge');
 ck(crma121_sources('good morning',['poster designs'],[],[],$docs)===[],'greeting sends no irrelevant document');
 ck(strpos(crma123_fallback('poster designing','activation_required',[]),'not available')!==false,'activation failure explained');

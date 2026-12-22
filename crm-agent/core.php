@@ -136,7 +136,7 @@ function crma_chat($r,$s){
  if($route==='ai'){
    if(!crma_limit('ai-global',100,3600))$route='rate_limited';
    else{
-     $answer=crma121_generate($m,$rows,$services,$cfg,crma121_history($s),$docs=crma121_approved_documents(),$detail);
+     $answer=crma121_generate($m,$rows,$services,$cfg,crma121_history($s),$docs=crma121_approved_documents(),$detail,function(){return crma_limit('ai-global',100,3600);});
      if($answer!==null){if($detail==='Provider scope decline')$route='scope_guard';else $engine=$cfg['provider'];}else $route='provider_error';
    }
  }

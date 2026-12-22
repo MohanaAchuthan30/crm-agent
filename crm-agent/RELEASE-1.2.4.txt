@@ -1,5 +1,5 @@
 CRM Agent V1.2.4 — portable site setup and developer credit
-Developer: M. Achuthan
+Developer: Mohana Achuthan
 Status: release candidate; GitHub PHP/WordPress CI pending.
 
 Changes
