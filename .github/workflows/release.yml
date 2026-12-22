@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Stable release tag, e.g. v1.2.2'
+        description: 'Stable release tag, e.g. v1.2.3'
         required: true
         type: string
 permissions:
@@ -39,7 +39,7 @@ jobs:
       - name: Install test runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y php-cli php-xml php-mbstring php-zip php-mysql poppler-utils
+          sudo apt-get install -y php-cli php-xml php-mbstring php-zip php-mysql poppler-utils python3-pygments
           php -v
           node -v
       - name: Verify release version
@@ -53,6 +53,7 @@ jobs:
       - name: Run CLI regression tests
         run: |
           python3 crm-agent/tests/generate_fixtures.py crm-agent/tests/fixtures
+          /usr/bin/python3 crm-agent/tests/static119.py
           php crm-agent/tests/knowledge116.test.php crm-agent/tests/fixtures
           php crm-agent/tests/security119.test.php
           php crm-agent/tests/credentials118.test.php
