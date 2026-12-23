@@ -1,0 +1,43 @@
+CRM Agent 1.2.11 — isolated multilingual conversational pipeline
+Developer: Mohana Achuthan
+
+The 1.2.10 live test reproduced Tamil replies to English requests and
+a repeated Tanglish answer to a Hinglish message. 1.2.11 changes the
+runtime pipeline, not just the instructions in the earlier prompt.
+
+1. The configured AI identifies language, script and register from the
+   latest redacted visitor message alone. For letterless messages only,
+   the last visitor utterance can provide context. No assistant history
+   is supplied to this stage. Current explicit language requests win.
+2. A separate call derives a neutral semantic draft using approved
+   knowledge, latest visitor message, recent conversation history and
+   the existing verification boolean. The latest message is last in
+   that payload; past assistant text is meaning context only.
+3. The configured AI renders the draft in the current language and
+   register, with no old transcript or raw document corpus. A general
+   Unicode script guard blocks native letters in a Latin-only response.
+4. Another isolated AI call reviews actual language and preserved meaning
+   instead of trusting the response's language label. An invalid render
+   may be repaired once if remaining quota/time allow.
+
+The review is probabilistic, not a mathematical language guarantee.
+All four stages use the owner's already selected provider. No custom
+language dictionary, hardcoded answers or additional service needed.
+Normal turns use four requests; large corpus selection or bounded repair
+can use up to six. The existing 100 external requests/hour ceiling and
+provider authorization are preserved. No unreviewed draft is exposed.
+There may be increased latency and lower throughput on free API quotas.
+
+Existing document approval, verified customer ownership, project and
+quotation access, payment restrictions, privacy notice, encrypted chat
+history, appearance settings and integration credentials are retained.
+The final text is checked again against the original validated metadata;
+the language renderer cannot modify quoted prices, citations or actions.
+
+Test gate: original suite plus independent pipeline mocks reproducing
+the screenshots, explicit language changes, wrong-script and same-script
+mismatches, meaning review rejection/repair, source isolation, call cap,
+provider failure, authorization loss, price safety and project recovery.
+All six existing API transports are exercised with synthetic fixtures.
+Real PHP, WordPress database and browser validation must pass GitHub CI;
+live model accuracy must be exercised after deploying the tested release.

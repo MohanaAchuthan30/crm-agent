@@ -5,8 +5,8 @@ const markup=fs.readFileSync(__dirname+'/../frontend.php','utf8');
 const helper=source.slice(source.indexOf('async function chatConfig()'),source.indexOf('function menu('));
 const els={};const $=s=>els[s]??(els[s]={hidden:true,textContent:'',href:''});
 let queue=[],calls=[];
-const state={provider:'gemini',label:'Google Gemini',external_ai:true,policy:'storage-ai-gemini-v3',privacy_url:'https://example.test/privacy',version:'1.2.10'};
-const ctx={ $,URL,location:{href:'https://example.test/'},root:{dataset:{crmaVersion:'1.2.10'}},api:async(path,body)=>{calls.push([path,body]);if(!queue.length)throw Error('unexpected request');const v=queue.shift();if(v instanceof Error)throw v;return v;}};
+const state={provider:'gemini',label:'Google Gemini',external_ai:true,policy:'storage-ai-gemini-v3',privacy_url:'https://example.test/privacy',version:'1.2.11'};
+const ctx={ $,URL,location:{href:'https://example.test/'},root:{dataset:{crmaVersion:'1.2.11'}},api:async(path,body)=>{calls.push([path,body]);if(!queue.length)throw Error('unexpected request');const v=queue.shift();if(v instanceof Error)throw v;return v;}};
 vm.createContext(ctx);vm.runInContext('let liveConfig=null,token="",externalConsent=false;'+helper+';globalThis.t={ensure,reset:()=>{liveConfig=null;token="";externalConsent=false;},consent:()=>externalConsent}',ctx);
 let n=0;function ck(x,label){assert.ok(x,label);console.log('PASS '+label);n++;}
 (async()=>{

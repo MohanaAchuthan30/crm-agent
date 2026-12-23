@@ -69,9 +69,21 @@ try {
         $model_calls++;
         $payload=json_decode($args['body'],true);
         $input=$payload['contents'][0]['parts'][0]['text']??'';
-        crma119_test_assert(strpos($input,'Approved poster artwork')!==false,'approved document reached provider payload');
+        $data=json_decode($input,true);
         crma119_test_assert(strpos($input,'PRIVATE-SYNTHETIC-MARKER')===false,'unapproved document excluded from provider payload');
-        $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry']);
+        if(isset($data['candidate_reply'])){
+            crma119_test_assert(!isset($data['history'])&&!isset($data['approved_sources']),'review isolated from history and documents');
+            $response=wp_json_encode(['language_matches'=>true,'meaning_preserved'=>true]);
+        }elseif(isset($data['semantic_draft'])){
+            crma119_test_assert(!isset($data['history'])&&!isset($data['approved_sources']),'renderer isolated from history and documents');
+            $response=wp_json_encode(['language'=>'English','reply'=>$data['semantic_draft'],'meaning_preserved'=>true]);
+        }elseif(isset($data['approved_sources'])){
+            crma119_test_assert(strpos($input,'Approved poster artwork')!==false,'approved document reached provider payload');
+            $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry']);
+        }else{
+            crma119_test_assert(array_keys($data)===['message'],'language detector received current message alone');
+            $response=wp_json_encode(['language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
+        }
         return ['headers'=>[],'body'=>wp_json_encode(['candidates'=>[['content'=>['parts'=>[['text'=>$response]]]]]]),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
     };
     add_filter('pre_http_request',$fake_model,10,3);
@@ -84,13 +96,13 @@ try {
         crma119_test_assert($status===200&&$new['external_ai']===true,'session created by continuing after privacy notice');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'Good morning, I need poster designs','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&$reply['answer']==='We create poster artwork for Instagram campaigns. What format would you prefer?','actual chat route returns provider reply without document dump');
-        crma119_test_assert($model_calls===1,'single provider call');
+        crma119_test_assert($model_calls===4,'four isolated, budgeted provider calls');
         crma119_test_assert(($reply['next_action']??null)==='enquiry','model suggested contextual action returned');
         crma119_test_assert((int)$wpdb->get_var("SELECT COUNT(*) FROM ".crma_table('events')." WHERE name='notice_continued'")===1,'notice continuation recorded');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'gemini'],$tokens[2]);
-        crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$reply['answer']===null&&$model_calls===1,'old session cannot silently send to external provider');
+        crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$reply['answer']===null&&$model_calls===4,'old session cannot silently send to external provider');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'openai'],$new['token']);
-        crma119_test_assert($status===200&&$reply['route']==='provider_changed'&&$reply['answer']===null&&$model_calls===1,'stale provider cannot route externally');
+        crma119_test_assert($status===200&&$reply['route']==='provider_changed'&&$reply['answer']===null&&$model_calls===4,'stale provider cannot route externally');
         crma119_test_assert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.crma_table('messages'))===4,'one AI reply and three user messages persisted without fabricated replies');
         [$status,$intro]=crma119_test_rest('chat',['message'=>'My name is Mira Rao, my business is Cedar Studio.','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$intro['route']==='ai','AI introduction persisted');

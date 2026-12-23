@@ -84,3 +84,7 @@ foreach([['What is my project status?','Please verify your email so I can open y
 $mock_queue=['{"intent":"clarify","reply":"I can show your records securely.","sources":[],"next_action":"recover"}'];
 check121(crma121_generate('Show my project',[],[],['provider'=>'gemini'],[],[],$detail,null,$prices,$identity,$action,true)!==null&&$action==='recover'&&$received['customer_verified']===true&&!isset($received['projects']),'only verification boolean reaches provider');
 check121(crma121_parse('{"intent":"decline","reply":"That is out of scope.","sources":[],"next_action":"recover"}',[],'Show project',$reason,$prices,$identity,$action)===null&&$action===null,'contradictory decline with recover action rejected');
+
+// Keep this gate working on installations that still have the earlier CI workflow.
+$exit1211=0;passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/agent1211.test.php'),$exit1211);
+check121($exit1211===0,'isolated current-turn language pipeline regression');

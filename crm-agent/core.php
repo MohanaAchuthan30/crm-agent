@@ -136,7 +136,7 @@ function crma_chat($r,$s){
    if(!crma_limit('ai-global',100,3600))$route='rate_limited';
    else{
      $finger=crma118_fingerprint($cfg['provider']);
-     $answer=crma121_generate($m,$rows,$services,$cfg,crma121_history($s),crma121_approved_documents(),$detail,function()use($cfg,$s,$finger){
+     $answer=crma1211_generate($m,$rows,$services,$cfg,crma121_history($s),crma121_approved_documents(),$detail,function()use($cfg,$s,$finger){
          $current=crma122_chat_state(crma_cfg());
          return $current['external_ai']&&$current['provider']===$cfg['provider']&&hash_equals($finger,crma118_fingerprint($cfg['provider']))&&crma121_session_consent($s,$cfg['provider'])&&crma_limit('ai-global',100,3600);
      },$catalogue_prices,$identity,$next_action,(int)$s->customer>0);

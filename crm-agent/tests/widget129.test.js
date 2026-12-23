@@ -18,11 +18,11 @@ let count=0;function pass(msg){console.log('PASS '+msg);count++;}
   const page=await browser.newPage({viewport:{width,height}});let calls=[],errors=[],verified=false;
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://widget.test/**',async route=>{
-   const url=new URL(route.request().url());if(url.pathname==='/'){return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:16px;background:#202936}'+css+'</style></head><body><section class="crma-widget crma-consultation" data-crma-version="1.2.10" data-api="https://widget.test/api/" data-mode="consultation" data-quick="1" style="--crma-color:#79c7e4;--crma-on-color:#102030">'+inner+'</section><script>'+js+'</script></body></html>'});}
+   const url=new URL(route.request().url());if(url.pathname==='/'){return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:16px;background:#202936}'+css+'</style></head><body><section class="crma-widget crma-consultation" data-crma-version="1.2.11" data-api="https://widget.test/api/" data-mode="consultation" data-quick="1" style="--crma-color:#79c7e4;--crma-on-color:#102030">'+inner+'</section><script>'+js+'</script></body></html>'});}
    if(route.request().method()!=='POST')return route.fulfill({status:404,body:''});
    const path=url.pathname.split('/').pop(),body=route.request().postDataJSON();calls.push({path,body,token:route.request().headers()['x-crma-session']});
    let data={},status=200;
-   if(path==='chat_config')data={provider:'gemini',external_ai:true,policy:'storage-ai-gemini-v3',version:'1.2.10',privacy_url:'/privacy'};
+   if(path==='chat_config')data={provider:'gemini',external_ai:true,policy:'storage-ai-gemini-v3',version:'1.2.11',privacy_url:'/privacy'};
    else if(path==='start'){assert.equal(body.notice_action,'continue-v1');assert.equal(body.external_ai,true);data={token:'synthetic',external_ai:true};}
    else if(path==='chat'){if(body.message==='fail')data={answer:null,route:'provider_error'};else data={answer:'Synthetic provider response — '+body.message,route:'ai',next_action:body.message==='Show existing quote'?'recover':null};}
    else if(path==='guided'){data={answer:{recover:'Email verification required to view private records.',enquiry:'Business name',business:'Business description',detail:'Approximate budget (INR)',budget:'Select services',auth_enquiry:'Email verification required to save enquiry.'}[body.kind]};}

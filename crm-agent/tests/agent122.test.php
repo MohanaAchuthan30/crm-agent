@@ -1,6 +1,6 @@
 <?php
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
-define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.8');
+define('ABSPATH',__DIR__);define('CRMA_VERSION','1.2.11');
 $options=[];$calls=[];$http=200;$response='';$site_title='Sample Studio';
 function get_bloginfo($key,$filter='raw'){global $site_title;return $key==='name'?$site_title:'';}
 function add_action(...$args){} function get_option($k,$d=false){global $options;return $options[$k]??$d;}
@@ -11,7 +11,7 @@ function crma_encrypt($s){return 'enc:'.$s;}function crma_decrypt($s){return str
 function crma_normal($s){return strtolower(trim($s));}function wp_json_encode($s){return json_encode($s);}
 function get_privacy_policy_url(){return 'https://example.test/privacy';}function home_url($s){return 'https://example.test'.$s;}
 function wp_parse_url($s){return parse_url($s);}function wp_http_validate_url($s){return strpos($s,'https://example.test/')===0;}
-function wp_safe_remote_post($url,$req){global $calls,$http,$response,$status_queue;$calls[]=[$url,$req];return ['status'=>!empty($status_queue)?array_shift($status_queue):$http,'body'=>$response];}
+function wp_safe_remote_post($url,$req){global $calls,$http,$response,$status_queue,$response_queue;$calls[]=[$url,$req];return ['status'=>!empty($status_queue)?array_shift($status_queue):$http,'body'=>!empty($response_queue)?array_shift($response_queue):$response];}
 function is_wp_error($r){return false;}function wp_remote_retrieve_response_code($r){return $r['status'];}function wp_remote_retrieve_body($r){return $r['body'];}
 require __DIR__.'/../integrations.php';require __DIR__.'/../credentials118.php';require __DIR__.'/../knowledge116.php';require __DIR__.'/../agent121.php';require __DIR__.'/../agent122.php';
 $n=0;function ck($ok,$label){global $n;if(!$ok)throw new RuntimeException($label);$n++;echo "PASS $label\n";}
@@ -53,6 +53,23 @@ foreach(['gemini','openai','anthropic','groq','openrouter','custom'] as $p){
     $http=401;$before=count($calls);
     ck(crma121_generate('poster designs',[],[],$cfg,[],$docs,$detail,function(){return true;})===null&&count($calls)===$before+1,'no auth retry '.$p);$http=200;
     $http=429;$before=count($calls);ck(crma121_generate('poster designs',[],[],$cfg,[],$docs,$detail,function(){return true;})===null&&$detail==='Provider HTTP 429'&&count($calls)===$before+1,'quota failure '.$p);$http=200;
+}
+// New end-to-end provider transport test: no real credentials or network.
+foreach(['gemini','openai','anthropic','groq','openrouter','custom'] as $p){
+    $model=$p==='openrouter'?'openrouter/free':'test-model';$url=$p==='custom'?'https://example.test/chat':'';
+    ck(crma118_save_profile($p,$model,$url,'synthetic-'.$p)&&crma118_activate($p,true),'isolated pipeline authorization '.$p);
+    $wrap=function($data)use($p){$r=json_encode($data,JSON_UNESCAPED_UNICODE);return json_encode($p==='gemini'?['candidates'=>[['content'=>['parts'=>[['text'=>$r]]]]]]:($p==='anthropic'?['content'=>[['text'=>$r]]]:['choices'=>[['message'=>['content'=>$r]]]]));};
+    $response_queue=[
+        $wrap(['language'=>'Romanized Hindi','script'=>'Latin','explicit'=>false,'target_is_english'=>false]),
+        $wrap(['intent'=>'answer','reply'=>'We create Instagram campaign artwork. What format would you prefer?','sources'=>['d8p0']]),
+        $wrap(['language'=>'Romanized Hindi','reply'=>'Hum Instagram campaign artwork banate hain. Aapko kaunsa format chahiye?','meaning_preserved'=>true]),
+        $wrap(['language_matches'=>true,'meaning_preserved'=>true])
+    ];
+    $before=count($calls);$budget=0;
+    $localized=crma1211_generate('Mujhe Instagram poster chahiye.',[],[],crma_cfg(),[['role'=>'user','text'=>'தமிழில் பதில் சொல்லுங்கள்'],['role'=>'assistant','text'=>'முந்தைய பதில்']],$docs,$detail,function()use(&$budget){$budget++;return true;},$prices,$identity,$action);
+    ck($localized==='Hum Instagram campaign artwork banate hain. Aapko kaunsa format chahiye?'&&count($calls)===$before+4&&$budget===3,'isolated Hinglish provider transport '.$p);
+    ck(strpos($calls[$before][1]['body'],'approved_sources')===false&&strpos($calls[$before+2][1]['body'],'approved_sources')===false&&strpos($calls[$before+1][1]['body'],'Instagram campaign creative')!==false,'only semantic stage receives knowledge '.$p);
+    ck($calls[$before][0]===$calls[$before+1][0]&&$calls[$before][0]===$calls[$before+2][0]&&$calls[$before][0]===$calls[$before+3][0],'all stages use selected endpoint '.$p);
 }
 $cfg=crma_cfg();$cfg['ai_generation_optin']=false;
 ck(crma122_chat_state($cfg)['mode']==='activation_required','saved key does not imply authorized generation');
