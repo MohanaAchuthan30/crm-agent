@@ -1,6 +1,8 @@
 name: Build and publish CRM Agent release
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -12,7 +14,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: release-${{ inputs.release_tag || github.ref_name }}
+  group: release-${{ github.event_name }}-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 jobs:
   release:
@@ -42,10 +44,19 @@ jobs:
           sudo apt-get install -y php-cli php-xml php-mbstring php-zip php-mysql poppler-utils python3-pygments
           php -v
           node -v
-      - name: Verify release version
+      - name: Verify version before testing
+        id: version
         env:
-          TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: python3 crm-agent/tests/build_release.py --verify-tag "$TAG"
+          REQUESTED_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            TAG="$(python3 -c 'import re; from pathlib import Path; print("v"+re.search(r"^ \* Version: (\d+\.\d+\.\d+)\s*$",Path("crm-agent/crm-agent.php").read_text(),re.M).group(1))')"
+          else
+            TAG="$REQUESTED_TAG"
+          fi
+          python3 crm-agent/tests/build_release.py --verify-tag "$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Lint PHP and JavaScript
         run: |
           find crm-agent -name '*.php' -print0 | xargs -0 -n1 php -l
@@ -73,7 +84,7 @@ jobs:
           node crm-agent/tests/widget129.test.js
       - name: Run disposable WordPress database regression
         env:
-          TAG: ${{ inputs.release_tag || github.ref_name }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /tmp/crma-wp-cli.phar
           WP=/tmp/crma-wp-test
@@ -83,14 +94,16 @@ jobs:
           python3 crm-agent/tests/build_release.py --verify-tag "$TAG" --output /tmp/crma-dist
           php /tmp/crma-wp-cli.phar plugin install /tmp/crma-dist/crm-agent-*-standalone.zip --activate --path="$WP"
           CRMA119_DISPOSABLE=YES php /tmp/crma-wp-cli.phar eval-file crm-agent/tests/wp-staging119.php --path="$WP"
-      - name: Build runtime-only package
-        env:
-          TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: python3 crm-agent/tests/build_release.py --verify-tag "$TAG" --output dist
+      - name: Preserve exact tested package
+        run: |
+          mkdir -p dist
+          cp /tmp/crma-dist/crm-agent-*-standalone.zip dist/
+          sha256sum dist/*.zip
       - name: Publish immutable-by-policy release asset
+        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag || github.ref_name }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             status=0
