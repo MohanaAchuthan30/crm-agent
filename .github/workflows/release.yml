@@ -66,6 +66,11 @@ jobs:
           php crm-agent/tests/agent122.test.php
           php crm-agent/tests/integrations122.test.php
           node crm-agent/tests/chat122.test.js
+      - name: Run responsive widget journeys
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node crm-agent/tests/widget129.test.js
       - name: Run disposable WordPress database regression
         env:
           TAG: ${{ inputs.release_tag || github.ref_name }}
