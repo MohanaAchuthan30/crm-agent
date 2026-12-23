@@ -98,8 +98,14 @@ review inputs. No canned translations or local language keyword maps.
 The new language regression is invoked by the existing agent121.test.php
 runner, so the older workflow also exercises it before publishing.
 
-An authorized release can also be requested when manual workflow dispatch is
-unavailable: commit the exact one-line message `Publish CRM Agent vX.Y.Z`
-where the version matches the plugin header. The branch workflow reruns every
-test and publishes only if they all pass. Other main-branch commits validate
-without publishing. Do not add an extended commit message to the release request.
+### 1.2.12 knowledge management
+
+Google Drive uses the official read-only Drive API. Configure a Google service-account JSON in AI & integrations → Google, enable Drive API and grant Viewer access to the file/folder. Complete sharing URLs including resource keys are supported. The Gemini API key is not a Google Drive credential. Open a reference from the Document library to edit text, replace the original file, save approval or refresh a linked Drive item. A changed external source requires review again. Sheets exports the full XLSX workbook; PDF/Office text extraction requires the corresponding server capability. The last successful AI reply shows the cited source IDs in the admin Knowledge centre. Source IDs are model-selected, not proof of accuracy.
+
+Ordinary main pushes validate; commit exactly `Publish CRM Agent v1.2.12` to publish the validated release, or use the release workflow manually.
+
+### 1.2.13 — link-only Drive import
+
+In Knowledge centre → Google Drive, choose Public sharing link (default), paste a file link, and import. Google Drive General access must allow Anyone with the link (Viewer) and downloads. No API key or service account is used. Public folder preview reads visible Google links only, up to 30; if unavailable paste individual file links. Private account mode remains optional. Imported content is still explicitly reviewed before use by AI. A public link becoming restricted does not delete previously imported local knowledge; revoke or delete it in CRM as needed.
+
+Publish via exact commit message `Publish CRM Agent v1.2.13`.

@@ -189,8 +189,8 @@ function crma1211_profile($raw,$current){
     if(!$p['explicit']&&preg_match('/\p{L}/u',$current)&&!preg_match('/(?=\p{L})\P{Latin}/u',$current)&&$script!=='Latin')return null;
     return ['language'=>$p['language'],'script'=>$script,'explicit'=>$p['explicit'],'target_is_english'=>$p['target_is_english']];
 }
-function crma1211_generate($m,$rows,$services,$cfg,$history,$docs,&$detail,$authorize,&$catalogue_prices=null,&$identity=null,&$next_action=null,$customer_verified=false){
-    $catalogue_prices=[];$identity=[];$next_action=null;
+function crma1211_generate($m,$rows,$services,$cfg,$history,$docs,&$detail,$authorize,&$catalogue_prices=null,&$identity=null,&$next_action=null,$customer_verified=false,&$used_sources=null){
+    $catalogue_prices=[];$identity=[];$next_action=null;$used_sources=[];
     $start=microtime(true);$calls=1;
     $more=function()use(&$calls,$start,$authorize){
         if($calls>=6||microtime(true)-$start>=24||!is_callable($authorize)||!$authorize())return false;
@@ -240,7 +240,7 @@ CRMA_LOCALE_REVIEW;
                 $review_input=wp_json_encode(['language_profile'=>$profile,'semantic_draft'=>$draft,'candidate_reply'=>$result,'message'=>$current],JSON_UNESCAPED_UNICODE);
                 $review=crma1211_json(crma_provider_call($cfg,$review_prompt,$review_input,null,$detail,1024));
                 if(is_array($review)&&($review['language_matches']??null)===true&&($review['meaning_preserved']??null)===true){
-                    $catalogue_prices=$prices;$identity=$id;$next_action=$action;return $result;
+                    $catalogue_prices=$prices;$identity=$id;$next_action=$action;$used_sources=array_values($envelope['sources']??[]);return $result;
                 }
                 if($detail==='Response received')$detail='Independent language or meaning review rejected reply';
             }else $detail='Invalid localized reply: '.$reason;

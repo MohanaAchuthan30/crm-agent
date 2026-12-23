@@ -60,6 +60,55 @@ try {
     $doc_id=(int)$wpdb->insert_id;
     $body=$wpdb->get_var($wpdb->prepare('SELECT body FROM '.crma_table('documents').' WHERE id=%d',$doc_id));
     crma119_test_assert(crma121_doc_approval($doc_id,hash('sha256',$body),true),'reviewed knowledge activated');
+    // Owner changes the reference. The exact new revision, not the old text, is sent to the provider.
+    $admin=get_users(['role'=>'administrator','number'=>1]);wp_set_current_user($admin[0]->ID);
+    crma119_test_assert(crma1212_edit_document($doc_id,hash('sha256',$body),'Poster design updated','Approved poster artwork for Instagram campaigns. UPDATED-SYNTHETIC-REFERENCE','business',true),'edit and approve atomically');
+    crma119_test_assert(!crma1212_edit_document($doc_id,hash('sha256',$body),'Stale title','Stale text','other',true),'stale edit rejected');
+    $updated=crma121_approved_documents();
+    crma119_test_assert(count($updated)===1&&strpos($updated[0]['text'],'UPDATED-SYNTHETIC-REFERENCE')!==false,'new approved text read from DB');
+    // Real DB Drive snapshot creation and refresh, no live credentials or remote writes.
+    $drive=['format'=>'crma-document-v1','source'=>'google_drive','source_id'=>'SyntheticDrive1234','resource_key'=>'0-Synthetic','modified'=>'2026-12-01T00:00:00Z','name'=>'guide.txt','extension'=>'txt','original'=>base64_encode('Original Drive guide'),'text'=>'Original Drive guide','category'=>'business'];
+    crma119_test_assert(crma1212_store_drive($drive),'Drive snapshot inserted');
+    $drive_id=(int)$wpdb->insert_id;
+    $drive_body=$wpdb->get_var($wpdb->prepare('SELECT body FROM '.crma_table('documents').' WHERE id=%d',$drive_id));
+    crma119_test_assert(crma121_doc_approval($drive_id,hash('sha256',$drive_body),true),'Drive snapshot approved');
+    crma119_test_assert(crma1212_store_drive($drive,$drive_id,hash('sha256',$drive_body))&&count(crma121_approved_documents())===2,'unchanged Drive refresh retains approval');
+    $drive['modified']='2026-12-02T00:00:00Z';$drive['text']='New Drive guide';$drive['original']=base64_encode($drive['text']);
+    crma119_test_assert(crma1212_store_drive($drive,$drive_id,hash('sha256',$drive_body))&&count(crma121_approved_documents())===1,'changed Drive refresh updates same row and revokes old approval');
+    $new_body=$wpdb->get_var($wpdb->prepare('SELECT body FROM '.crma_table('documents').' WHERE id=%d',$drive_id));
+    crma119_test_assert(crma_doc_decode(crma_decrypt($new_body))['text']==='New Drive guide','Drive refresh stores new text');
+    // Mock the official Drive transport, including link resource-key header.
+    $rsa=openssl_pkey_new(['private_key_bits'=>2048,'private_key_type'=>OPENSSL_KEYTYPE_RSA]);openssl_pkey_export($rsa,$private_key);
+    update_option('crma_google_key',crma_encrypt(wp_json_encode(['client_email'=>'synthetic@example.test','private_key'=>$private_key])),false);
+    $drive_http=function($pre,$args,$url){
+        $body=null;
+        if($url==='https://oauth2.googleapis.com/token')$body=wp_json_encode(['access_token'=>'synthetic-token']);
+        elseif(strpos($url,'https://www.googleapis.com/drive/v3/files/LinkShared123456?')===0||strpos($url,'https://www.googleapis.com/drive/v3/files/LinkShared123456/export?')===0){
+            crma119_test_assert(($args['headers']['X-Goog-Drive-Resource-Keys']??'')==='LinkShared123456/0-Synthetic','Drive sharing resource key forwarded only to Google API');
+            crma119_test_assert(($args['headers']['Authorization']??'')==='Bearer synthetic-token','read-only Google authorization forwarded');
+            $body=strpos($url,'/export?')!==false?'Public synthetic Drive reference':wp_json_encode(['id'=>'LinkShared123456','name'=>'Guide','mimeType'=>'application/vnd.google-apps.document','modifiedTime'=>'2026-12-01T00:00:00Z']);
+        }
+        if($body===null)return $pre;
+        return ['headers'=>[],'body'=>$body,'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
+    };
+    add_filter('pre_http_request',$drive_http,10,3);
+    crma119_test_assert(crma_drive_import('https://docs.google.com/document/d/LinkShared123456/edit?usp=sharing&resourcekey=0-Synthetic','business'),'shared Google Docs import uses official read-only API');
+    remove_filter('pre_http_request',$drive_http,10);delete_option('crma_google_key');
+    $public_http=function($pre,$args,$url){
+        if(strpos($url,'https://docs.google.com/document/d/PublicDocs123456/export?format=txt')!==0)return $pre;
+        crma119_test_assert(empty($args['headers']['Authorization'])&&empty($args['cookies']),'keyless import sends no credential or cookies');
+        return ['headers'=>['content-type'=>'text/plain','content-disposition'=>'attachment; filename="public-guide.txt"'],'body'=>'KEYLESS-DRIVE-SYNTHETIC','response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
+    };
+    add_filter('pre_http_request',$public_http,10,3);
+    crma119_test_assert(crma_drive_import('https://docs.google.com/document/d/PublicDocs123456/edit','business',0,0,'','public'),'public link imported without Google credential');
+    $public_id=(int)$wpdb->insert_id;
+    $public_body=$wpdb->get_var($wpdb->prepare('SELECT body FROM '.crma_table('documents').' WHERE id=%d',$public_id));
+    crma119_test_assert(crma_doc_decode(crma_decrypt($public_body))['text']==='KEYLESS-DRIVE-SYNTHETIC','public link saved in knowledge database');
+    crma119_test_assert(crma1213_public_host('https://docs.google.com/document/d/PublicDocs123456/export?format=txt'),'canonical Google export allowed');
+    crma119_test_assert(crma1212_refresh_drive($public_id,hash('sha256',$public_body)),'public link refresh without API key');
+    remove_filter('pre_http_request',$public_http,10);
+
+    wp_set_current_user(0);
     $wpdb->insert(crma_table('documents'),['title'=>'Poster design private','body'=>crma_encrypt(wp_json_encode(['format'=>'crma-document-v1','text'=>'PRIVATE-SYNTHETIC-MARKER'])),'created'=>time()]);
     crma119_test_assert(crma118_save_profile('gemini','test-model','','synthetic-test-key'),'synthetic Gemini profile saved');
     crma119_test_assert(crma118_activate('gemini',true),'synthetic Gemini activation');
@@ -78,7 +127,7 @@ try {
             crma119_test_assert(!isset($data['history'])&&!isset($data['approved_sources']),'renderer isolated from history and documents');
             $response=wp_json_encode(['language'=>'English','reply'=>$data['semantic_draft'],'meaning_preserved'=>true]);
         }elseif(isset($data['approved_sources'])){
-            crma119_test_assert(strpos($input,'Approved poster artwork')!==false,'approved document reached provider payload');
+            crma119_test_assert(strpos($input,'Approved poster artwork')!==false&&strpos($input,'UPDATED-SYNTHETIC-REFERENCE')!==false&&strpos($input,'New Drive guide')===false,'updated approved document reached provider payload; unapproved refreshed Drive excluded');
             $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry']);
         }else{
             crma119_test_assert(array_keys($data)===['message'],'language detector received current message alone');
@@ -96,6 +145,7 @@ try {
         crma119_test_assert($status===200&&$new['external_ai']===true,'session created by continuing after privacy notice');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'Good morning, I need poster designs','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&$reply['answer']==='We create poster artwork for Instagram campaigns. What format would you prefer?','actual chat route returns provider reply without document dump');
+        $evidence=get_option('crma1212_last_evidence',[]);crma119_test_assert(($evidence['source_ids']??[])===['d'.$doc_id.'p0'],'admin evidence records cited document passage');
         crma119_test_assert($model_calls===4,'four isolated, budgeted provider calls');
         crma119_test_assert(($reply['next_action']??null)==='enquiry','model suggested contextual action returned');
         crma119_test_assert((int)$wpdb->get_var("SELECT COUNT(*) FROM ".crma_table('events')." WHERE name='notice_continued'")===1,'notice continuation recorded');

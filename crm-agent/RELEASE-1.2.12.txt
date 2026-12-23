@@ -1,0 +1,10 @@
+CRM Agent 1.2.12 — Knowledge Centre
+- Full Google sharing URL and resource keys, folder navigation with resource keys.
+- Actionable Google authentication, sharing, download, format and extraction errors.
+- Google Sheets exports complete XLSX workbook (server DOM required).
+- On successful file import open its document editor directly.
+- Dedicated document editor: title, category, extracted text, AI approval, original replacement, Drive refresh.
+- In-place Drive refresh retains local edits and approval when remote content is unchanged; changed snapshots require review.
+- Only approved current document revisions enter AI context. Admin-only last-success citation diagnostic; no visitor data or API keys retained in it.
+- No new external write access; private files still require explicit owner approval. Folder browsing uses a read-only authorized Google service account.
+- No database schema change.

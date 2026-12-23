@@ -1,0 +1,8 @@
+CRM Agent v1.2.13
+- Public file sharing link import is the default. No Google Drive API key, OAuth token or service-account credentials for this method.
+- Anonymous Docs/Sheets exports and supported uploaded file downloads, bounded to 2 MB, same extraction and review pipeline.
+- Best-effort public folder preview (up to 30 visible links); single-file selection and import; individual link fallback.
+- Public import refresh uses the saved sharing link type and content digest; private account mode remains optional.
+- Reject login/HTML/unsupported files and disallowed redirects. No credential forwarding; safe WordPress HTTP.
+- Public sharing grants access to anyone who has the link. Do not share confidential documents. Current approved local snapshots are retained even if remote sharing is revoked; remove or revoke them in CRM.
+- PHP and live Google validation pending; see test report.

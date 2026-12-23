@@ -131,15 +131,16 @@ function crma_chat($r,$s){
  $services=crma_catalogue()['services'];$cfg=crma_cfg();$cfg['provider']=crma_active_provider($cfg);$answer=null;$engine='native';
  $state=crma122_chat_state($cfg);
  $route=crma122_route($state,$r->get_param('external_ai'),$r->get_param('external_provider'),$state['external_ai']&&crma121_session_consent($s,$cfg['provider']),true);
- $detail='';$catalogue_prices=[];$identity=[];$next_action=null;
+ $detail='';$catalogue_prices=[];$identity=[];$next_action=null;$used_sources=[];$docs=[];
  if($route==='ai'){
    if(!crma_limit('ai-global',100,3600))$route='rate_limited';
    else{
      $finger=crma118_fingerprint($cfg['provider']);
-     $answer=crma1211_generate($m,$rows,$services,$cfg,crma121_history($s),crma121_approved_documents(),$detail,function()use($cfg,$s,$finger){
+     $docs=crma121_approved_documents();
+     $answer=crma1211_generate($m,$rows,$services,$cfg,crma121_history($s),$docs,$detail,function()use($cfg,$s,$finger){
          $current=crma122_chat_state(crma_cfg());
          return $current['external_ai']&&$current['provider']===$cfg['provider']&&hash_equals($finger,crma118_fingerprint($cfg['provider']))&&crma121_session_consent($s,$cfg['provider'])&&crma_limit('ai-global',100,3600);
-     },$catalogue_prices,$identity,$next_action,(int)$s->customer>0);
+     },$catalogue_prices,$identity,$next_action,(int)$s->customer>0,$used_sources);
      if($answer!==null)$engine=$cfg['provider'];else $route='provider_error';
    }
  }
@@ -150,6 +151,7 @@ function crma_chat($r,$s){
    $event='unanswered';
  }else $event='answered';
  if(!crma116_store_turn($s,$m,$answer??'','agent',$identity))return crma_error('Session changed or message could not be saved.',409);
+ if($answer!==null)update_option('crma1212_last_evidence',['at'=>time(),'approved_documents'=>count($docs),'source_ids'=>array_slice($used_sources,0,3)],false);
  crma_event($s,$event);return ['answer'=>$answer,'engine'=>$engine,'route'=>$route,'catalogue_prices'=>$catalogue_prices,'next_action'=>$answer!==null?$next_action:null];
 }
 // Project records are assigned by the site owner, not the model or visitor.

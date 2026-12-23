@@ -67,6 +67,10 @@ checks={
 'language profile and final render use nowdocs': all(("<<<'"+name+"'") in (p/'agent121.php').read_text() for name in ['CRMA_LOCALE_PROFILE','CRMA_LOCALE_RENDER']),
 'language pipeline mock is included in existing CI': 'agent1211.test.php' in (p/'tests/agent121.test.php').read_text(),
 'language renderer revalidates original citations': "crma121_parse(wp_json_encode($envelope),$packet['sources']" in (p/'agent121.php').read_text(),
+'public Drive default': 'value="public"' in (p/'sources.php').read_text() and "?'authenticated':'public'" in a,
+'public Drive anonymous transport': "function crma1213_public_get" in (p/'sources.php').read_text() and "'redirection'=>0" in (p/'sources.php').read_text(),
+'public refresh mode preserved': "$d['drive_mode']??'auto'" in (p/'sources.php').read_text(),
+'public source revision content digest': "'modified'=>'sha256:'.hash('sha256',$raw)" in (p/'sources.php').read_text(),
 'staging runner guarded':"CRMA119_DISPOSABLE" in (p/'tests/wp-staging119.php').read_text(),
 }
 for name,value in checks.items():
