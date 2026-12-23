@@ -5,8 +5,8 @@ const markup=fs.readFileSync(__dirname+'/../frontend.php','utf8');
 const helper=source.slice(source.indexOf('async function chatConfig()'),source.indexOf('function menu('));
 const els={};const $=s=>els[s]??(els[s]={hidden:true,textContent:'',href:''});
 let queue=[],calls=[];
-const state={provider:'gemini',label:'Google Gemini',external_ai:true,policy:'storage-ai-gemini-v3',privacy_url:'https://example.test/privacy',version:'1.2.9'};
-const ctx={ $,URL,location:{href:'https://example.test/'},root:{dataset:{crmaVersion:'1.2.9'}},api:async(path,body)=>{calls.push([path,body]);if(!queue.length)throw Error('unexpected request');const v=queue.shift();if(v instanceof Error)throw v;return v;}};
+const state={provider:'gemini',label:'Google Gemini',external_ai:true,policy:'storage-ai-gemini-v3',privacy_url:'https://example.test/privacy',version:'1.2.10'};
+const ctx={ $,URL,location:{href:'https://example.test/'},root:{dataset:{crmaVersion:'1.2.10'}},api:async(path,body)=>{calls.push([path,body]);if(!queue.length)throw Error('unexpected request');const v=queue.shift();if(v instanceof Error)throw v;return v;}};
 vm.createContext(ctx);vm.runInContext('let liveConfig=null,token="",externalConsent=false;'+helper+';globalThis.t={ensure,reset:()=>{liveConfig=null;token="";externalConsent=false;},consent:()=>externalConsent}',ctx);
 let n=0;function ck(x,label){assert.ok(x,label);console.log('PASS '+label);n++;}
 (async()=>{
@@ -20,14 +20,16 @@ let n=0;function ck(x,label){assert.ok(x,label);console.log('PASS '+label);n++;}
  ctx.t.reset();queue=[{...state,version:'1.2.8'}];await assert.rejects(ctx.t.ensure(),/out of date/);ck(calls.at(-1)[0]==='chat_config','stale widgets blocked before start');
  ctx.t.reset();queue=[{...state,external_ai:false,policy:'storage-v1'},{token:'session',external_ai:false}];await ctx.t.ensure();ck(calls.at(-1)[1].external_ai===false&&!ctx.t.consent(),'disabled provider does not send external requests');
  const conversational=source.slice(source.indexOf('async function chatReply('),source.indexOf('async function intent('));
- let bubbles=[],notice='',cards=[];
+ let bubbles=[],notice='',cards=[],authCalls=0,refreshCalls=0;
  const make=(tag,text)=>({tag,text,children:[],append(...items){this.children.push(...items);}});
- const ui={...ctx,say:(role,text)=>bubbles.push([role,text]),status:s=>notice=s,scroll(){},make,$:s=>s==='.crma-history'?{append:el=>cards.push(el)}:{hidden:false,replaceChildren(){}}};
- vm.createContext(ui);vm.runInContext('let externalConsent=true,liveConfig={provider:"gemini"};'+conversational+';globalThis.reply=chatReply;',ui);
+ const ui={...ctx,say:(role,text)=>bubbles.push([role,text]),status:s=>notice=s,scroll(){},auth:(kind)=>{assert.equal(kind,'recover');authCalls++;},refresh:async()=>{refreshCalls++;},make,$:s=>s==='.crma-history'?{append:el=>cards.push(el)}:{hidden:false,replaceChildren(){}}};
+ vm.createContext(ui);vm.runInContext('let externalConsent=true,liveConfig={provider:"gemini"},verified=false,purpose="";'+conversational+';globalThis.reply=chatReply;globalThis.setVerified=()=>{verified=true;};',ui);
  queue=[{answer:null,route:'provider_error',catalogue_prices:[]}];await ui.reply('Hello');ck(bubbles.length===1&&bubbles[0][0]==='user'&&notice.includes('unavailable'),'provider failure not fake assistant');
  queue=[{answer:'Provider-generated response',route:'ai',catalogue_prices:[{title:'Poster artwork',price_inr:'1200.00'}]}];await ui.reply('Price?');
  ck(bubbles.at(-1)[1]==='Provider-generated response'&&bubbles.at(-1)[0]==='agent'&&notice==='','validated model prose displayed verbatim');
  ck(cards.length===1&&cards[0].children[1].text.includes('1200.00'),'catalogue facts separated');
  queue=[{answer:'Old local scripted reply',route:'native'}];await ui.reply('Hello');ck(bubbles.at(-1)[0]==='user','native response rejected');
+ queue=[{answer:'Provider verification guidance',route:'ai',next_action:'recover'}];await ui.reply('My project status');ck(authCalls===1&&refreshCalls===0,'model recovery starts inline verification without prior private lookup');
+ ui.setVerified();queue=[{answer:'Provider retrieval guidance',route:'ai',next_action:'recover'}];await ui.reply('My project status');ck(authCalls===1&&refreshCalls===1,'verified model recovery refreshes private records directly');
  console.log(n+' checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -73,3 +73,14 @@ check121(crma121_generate('Please explain',[],[],['provider'=>'gemini'],[],$medi
 $action=null;$prices=[];$identity=[];
 check121(crma121_parse('{"intent":"clarify","reply":"Could you clarify your project?","sources":[],"next_action":"enquiry"}',[],'I want a quote',$reason,$prices,$identity,$action)!==null&&$action==='enquiry','provider can suggest a safe opt-in workflow');
 check121(crma121_parse('{"intent":"clarify","reply":"Could you clarify your project?","sources":[],"next_action":"checkout"}',[],'I want a quote',$reason,$prices,$identity,$action)!==null&&$action===null,'unsupported model action discarded');
+
+check121(strpos(crma121_prompt(),'latest substantive visitor message')!==false&&strpos(crma121_prompt(),'Tanglish')!==false&&strpos(crma121_prompt(),'switch immediately')!==false,'prompt mandates latest-turn language, romanization and automatic switching');
+$prior=[['role'=>'user','text'=>'தமிழில் பதில் சொல்லுங்கள்'],['role'=>'assistant','text'=>'வணக்கம்']];
+foreach([['What is my project status?','Please verify your email so I can open your project records.'],['En project status enna?','Unga email verify pannunga; appuram unga project details paakalaam.'],['Mera project status kya hai?','Aap email verify kar dijiye, phir aapke project details khul jayenge.']] as $turn){
+ $mock_queue=[json_encode(['intent'=>'clarify','reply'=>$turn[1],'sources'=>[],'next_action'=>'recover'])];
+ $result=crma121_generate($turn[0],[],[],['provider'=>'gemini'],$prior,[],$detail,null,$prices,$identity,$action,false);
+ check121($result===$turn[1]&&$action==='recover'&&$received['message']===$turn[0]&&$received['customer_verified']===false,'mock language switch and secure recovery '.$turn[0]);
+}
+$mock_queue=['{"intent":"clarify","reply":"I can show your records securely.","sources":[],"next_action":"recover"}'];
+check121(crma121_generate('Show my project',[],[],['provider'=>'gemini'],[],[],$detail,null,$prices,$identity,$action,true)!==null&&$action==='recover'&&$received['customer_verified']===true&&!isset($received['projects']),'only verification boolean reaches provider');
+check121(crma121_parse('{"intent":"decline","reply":"That is out of scope.","sources":[],"next_action":"recover"}',[],'Show project',$reason,$prices,$identity,$action)===null&&$action===null,'contradictory decline with recover action rejected');

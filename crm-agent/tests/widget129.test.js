@@ -18,17 +18,17 @@ let count=0;function pass(msg){console.log('PASS '+msg);count++;}
   const page=await browser.newPage({viewport:{width,height}});let calls=[],errors=[],verified=false;
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://widget.test/**',async route=>{
-   const url=new URL(route.request().url());if(url.pathname==='/'){return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:16px;background:#202936}'+css+'</style></head><body><section class="crma-widget crma-consultation" data-crma-version="1.2.9" data-api="https://widget.test/api/" data-mode="consultation" data-quick="1" style="--crma-color:#79c7e4;--crma-on-color:#102030">'+inner+'</section><script>'+js+'</script></body></html>'});}
+   const url=new URL(route.request().url());if(url.pathname==='/'){return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:16px;background:#202936}'+css+'</style></head><body><section class="crma-widget crma-consultation" data-crma-version="1.2.10" data-api="https://widget.test/api/" data-mode="consultation" data-quick="1" style="--crma-color:#79c7e4;--crma-on-color:#102030">'+inner+'</section><script>'+js+'</script></body></html>'});}
    if(route.request().method()!=='POST')return route.fulfill({status:404,body:''});
    const path=url.pathname.split('/').pop(),body=route.request().postDataJSON();calls.push({path,body,token:route.request().headers()['x-crma-session']});
    let data={},status=200;
-   if(path==='chat_config')data={provider:'gemini',external_ai:true,policy:'storage-ai-gemini-v3',version:'1.2.9',privacy_url:'/privacy'};
+   if(path==='chat_config')data={provider:'gemini',external_ai:true,policy:'storage-ai-gemini-v3',version:'1.2.10',privacy_url:'/privacy'};
    else if(path==='start'){assert.equal(body.notice_action,'continue-v1');assert.equal(body.external_ai,true);data={token:'synthetic',external_ai:true};}
    else if(path==='chat'){if(body.message==='fail')data={answer:null,route:'provider_error'};else data={answer:'Synthetic provider response — '+body.message,route:'ai',next_action:body.message==='Show existing quote'?'recover':null};}
    else if(path==='guided'){data={answer:{recover:'Email verification required to view private records.',enquiry:'Business name',business:'Business description',detail:'Approximate budget (INR)',budget:'Select services',auth_enquiry:'Email verification required to save enquiry.'}[body.kind]};}
    else if(path==='otp'){assert.equal(body.email,'test@example.test');data={message:'If delivery is available, a verification code will arrive by email.'};}
    else if(path==='verify'){if(body.code!=='12345678'){status=400;data={message:'Invalid verification code.'};}else {verified=true;data={token:'rotated',verified:true};}}
-   else if(path==='private'){assert(verified);assert.equal(route.request().headers()['x-crma-session'],'rotated');data={quotes:[{id:1,amount:120000,scope:'Poster',status:'approved_unpaid'}],projects:[],history:[],test_checkout:false};}
+   else if(path==='private'){assert(verified);assert.equal(route.request().headers()['x-crma-session'],'rotated');data={quotes:[{id:1,amount:120000,scope:'Poster',status:'approved_unpaid'}],projects:[{id:3,title:'Cedar poster project',status:'Design review',quote_id:1,scope:'Approved poster scope'}],history:[],test_checkout:false};}
    else if(path==='catalogue')data={services:[{id:1,title:'Poster',price:120000,description:'Artwork'}]};
    else if(path==='requirements'){assert(verified);data={message:'Enquiry saved'};}
    return route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
@@ -39,12 +39,13 @@ let count=0;function pass(msg){console.log('PASS '+msg);count++;}
   const solve=async m=>{await message.fill(m);await submit.click();};
   await solve('வணக்கம்');await page.getByText('Synthetic provider response — வணக்கம்',{exact:true}).waitFor();assert(await page.locator('.crma-quick').isHidden());assert(await page.locator('.crma-suggestion').isHidden());
   await solve('fail');await page.getByText('A response is unavailable. Please try again.',{exact:true}).waitFor();assert.equal(await page.locator('.crma-agent').count(),1);
-  await solve('Show existing quote');await page.locator('.crma-suggestion button').waitFor();assert.equal(await page.locator('.crma-suggestion button').count(),1);
-  await page.locator('.crma-suggestion button').click();await page.getByRole('textbox',{name:'Email address'}).waitFor();
+  await solve('Show existing quote');await page.getByRole('textbox',{name:'Email address'}).waitFor();assert(await page.locator('.crma-suggestion').isHidden());assert(!calls.some(c=>c.path==='private'));
   assert(await message.isHidden());assert(await page.locator('.crma-options').isHidden());
   await page.getByRole('textbox',{name:'Email address'}).fill('test@example.test');await submit.click();
   const code=page.locator('.crma-private-input');await page.waitForFunction(()=>document.querySelector('.crma-private-input').type==='password');await code.fill('00000000');await submit.click();await page.getByText('Invalid verification code.',{exact:true}).waitFor();
   await code.fill('12345678');await submit.click();await page.getByText('Email verified.',{exact:true}).waitFor();try{await page.getByText('#1 — ₹1200.00',{exact:true}).waitFor({timeout:10000});}catch(error){console.error('Private record diagnostic:',JSON.stringify({records:await page.locator('.crma-records').innerText(),status:await page.locator('.crma-status').innerText(),charset:await page.evaluate(()=>document.characterSet),requests:calls.map(c=>c.path),pageErrors:errors}));throw error;}
+  await page.getByText('Cedar poster project',{exact:true}).waitFor();await page.getByText('Design review',{exact:true}).waitFor();assert(!(await page.locator('.crma-history').innerText()).includes('Cedar poster project'));
+  await solve('Show existing quote');await page.getByText('Cedar poster project',{exact:true}).waitFor();assert(await message.isVisible());assert.equal(calls.filter(c=>c.path==='otp').length,1);
   assert(!(await page.locator('.crma-history').innerText()).includes('12345678'));assert(!calls.some(c=>c.path==='chat'&&/12345678|test@example.test/.test(c.body.message)));
   assert(await message.isVisible());await page.getByRole('button',{name:'Conversation options'}).click();await page.getByRole('button',{name:'Discuss my requirements'}).click();
   await page.getByText('Business name',{exact:true}).waitFor();await solve('Cedar');await page.getByText('Business description',{exact:true}).waitFor();await solve('Poster project');await page.getByText('Approximate budget (INR)',{exact:true}).waitFor();await solve('5000');await page.getByText('Select services',{exact:true}).waitFor();

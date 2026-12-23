@@ -135,6 +135,31 @@ try {
     crma119_test_assert(in_array($status,[400,401,409,429],true),'replay rejected with client error');
     [$status]=crma119_test_rest('chat',['message'=>'Synthetic privacy test'],$verified);
     crma119_test_assert($status===200,'verified conversation stored');
+    // Owner-created project uses an existing quote and the verified customer's ID.
+    $customer=(int)$wpdb->get_var($wpdb->prepare('SELECT customer FROM '.crma_table('sessions').' WHERE token=%s',crma_hash($verified)));
+    crma119_test_assert($customer>0,'verified customer ID present');
+    $wpdb->insert(crma_table('quotes'),['customer'=>$customer,'scope'=>'Synthetic private project scope','amount'=>120000,'status'=>'approved_unpaid','created'=>time(),'expires'=>time()+3600]);
+    $quote=(int)$wpdb->insert_id;
+    crma119_test_assert(!crma1210_create_project($quote,'Unauthorized','Status'),'non-admin cannot create project');
+    $old_user=get_current_user_id();wp_set_current_user((int)$admins[0]);
+    try{
+        crma119_test_assert(crma1210_create_project($quote,'Synthetic private project','Design review'),'owner can assign project to verified customer quote without payment');
+        crma119_test_assert(!crma1210_create_project($quote,'Duplicate','Status'),'duplicate quote project refused');
+        crma119_test_assert(!crma1210_create_project(999999999,'Invalid quote','Status'),'nonexistent quote refused');
+    }finally{wp_set_current_user($old_user);}
+    [$status,$records]=crma119_test_rest('private',[],$verified);
+    crma119_test_assert($status===200&&count($records['projects'])===1&&$records['projects'][0]['title']==='Synthetic private project'&&$records['projects'][0]['scope']==='Synthetic private project scope'&&$records['projects'][0]['status']==='Design review','verified owner sees project title, status and scope before payment');
+    crma119_test_assert($records['quotes'][0]['status']==='approved_unpaid','manual project does not mark payment as received');
+    [$status]=crma119_test_rest('private',[],$tokens[5]);
+    crma119_test_assert($status===403,'unverified visitor cannot retrieve projects');
+    $other_email='synthetic-two@example.test';
+    [$status]=crma119_test_rest('otp',['email'=>$other_email],$tokens[6]);crma119_test_assert($status===200,'second synthetic email code requested');
+    [$status,$other_verified]=crma119_test_rest('verify',['email'=>$other_email,'code'=>$codes[$other_email]],$tokens[6]);
+    crma119_test_assert($status===200,'second customer verified');
+    [$status,$other_records]=crma119_test_rest('private',[],$other_verified['token']);
+    crma119_test_assert($status===200&&empty($other_records['projects'])&&empty($other_records['quotes']),'other verified customer cannot retrieve first customer records');
+    // These are disposable synthetic commercial fixtures, remove before the existing erasure test.
+    $wpdb->delete(crma_table('projects'),['quote_id'=>$quote]);$wpdb->delete(crma_table('quotes'),['id'=>$quote]);
     $export=crma119_privacy_export($email,1);
     crma119_test_assert(!empty($export['data']),'WordPress privacy export contains records');
     crma119_test_assert(crma119_privacy_erase($email)['items_retained'],'erasure blocked while widgets enabled');

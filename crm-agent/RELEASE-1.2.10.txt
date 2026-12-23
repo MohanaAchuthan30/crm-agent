@@ -1,0 +1,27 @@
+CRM Agent 1.2.10 — automatic language switching and verified project lookup
+Developer: Mohana Achuthan
+
+- Every new substantive visitor message is the language and register authority.
+  The model is instructed to match script, transliteration, slang and mixed
+  languages (Tanglish, Hinglish and other dialects), switching when the visitor
+  switches. Only ambiguous turns use earlier visitor context. This is learned
+  provider behavior, not a hand-coded language/keyword map.
+- Existing own-project/quotation requests are in business scope. A validated
+  model recovery action opens the secure email input automatically, or refreshes
+  the verified user's records directly. A contradictory decline plus recovery
+  action is rejected, allowing the existing bounded repair mechanism.
+- Provider receives a verification boolean, not private project records, quotes,
+  customer IDs, email or OTP. Verified project cards display stored title,
+  status, linked quotation and scope. Scoped SQL matches customer AND quote.
+- Projects page supports owner-created projects linked to an existing quotation,
+  independently of payment status. This does not alter payment or create a
+  payment transaction. One project per quotation is retained; historical chat
+  recovery remains restricted as previously configured for paid customers.
+- User-facing system controls and security messages remain functional UI labels,
+  not provider prose. No API secrets, private records or business data packaged.
+
+Regression gate includes multilingual prompt/response mock tests, verification
+workflow, ownership isolation, owner-only project creation, unchanged payment
+state, four responsive mock journeys and disposable WordPress DB/REST tests.
+Local PHP and Chromium binaries unavailable; live model behavior and delivery
+of email/OTP still require GitHub and live staging checks before release.
