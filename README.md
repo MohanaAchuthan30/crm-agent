@@ -97,3 +97,9 @@ The previous assistant reply is never part of the language detection/render/
 review inputs. No canned translations or local language keyword maps.
 The new language regression is invoked by the existing agent121.test.php
 runner, so the older workflow also exercises it before publishing.
+
+An authorized release can also be requested when manual workflow dispatch is
+unavailable: commit the exact one-line message `Publish CRM Agent vX.Y.Z`
+where the version matches the plugin header. The branch workflow reruns every
+test and publishes only if they all pass. Other main-branch commits validate
+without publishing. Do not add an extended commit message to the release request.
