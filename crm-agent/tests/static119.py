@@ -2,7 +2,7 @@ from pathlib import Path
 from pygments import lex
 from pygments.lexers import PhpLexer
 from pygments.token import Punctuation,Error
-import zipfile
+import zipfile, re
 p=Path(__file__).resolve().parent.parent
 count=0
 for f in sorted(p.rglob('*.php')):
@@ -47,7 +47,8 @@ checks={
 'refused backup uses 4xx':"['response'=>403]" in m and "['response'=>409]" in m,
 'refused download uses 404':"wp_die('Document not found.','',['response'=>404])" in m,
 'backup includes profile and CAPTCHA options':"'crma118_profiles'" in m and "'crma119_captcha_secret'" in m,
-'version 1.2.10':"Version: 1.2.10" in b,
+'plugin header and runtime version agree': bool(re.search(r'^ \* Version: (\d+\.\d+\.\d+)\s*$', b, re.M)) and ("const CRMA_VERSION = '"+re.search(r'^ \* Version: (\d+\.\d+\.\d+)\s*$', b, re.M).group(1)+"';") in b,
+'long conversation prompt uses nowdoc': bool(re.search(r"function crma121_prompt\(\)\{\s*return <<<'CRMA_CONVERSATION_PROMPT'\n[^\0]+?\nCRMA_CONVERSATION_PROMPT;\n\}", (p/'agent121.php').read_text())),
 'portable author credit':"Author: Mohana Achuthan" in b,
 'current site title read from WordPress':"get_bloginfo('name','raw')" in (p/'agent121.php').read_text(),
 'no change in schema':"const CRMA_SCHEMA=1" in c,

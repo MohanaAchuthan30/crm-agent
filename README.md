@@ -51,13 +51,12 @@ git tag -a v1.2.10 -m "CRM Agent 1.2.10"
 git push origin v1.2.10
 ```
 
-The workflow lints PHP/JS, runs the bundled CLI regression suite and disposable WordPress database tests, packages only
-runtime files and publishes the native GitHub Release asset if tests pass.
+Every push to main runs PHP/JS lint, CLI regression tests, responsive browser journeys and a disposable WordPress database regression on the package itself. These branch validation runs never publish a release. A tag push or manual release workflow repeats the complete gate and publishes the exact ZIP tested on disposable WordPress only if all checks pass.
 It requires GitHub-hosted runner prerequisites and permission to create
 releases. No separate read/write personal access token is needed; the
 workflow uses its scoped GitHub Actions token for publishing.
 
-Do not manually publish an untested release candidate. Wait for the workflow's PHP lint, CLI tests and disposable WordPress database regression to pass.
+Do not manually publish an untested release candidate. Wait for the workflow's PHP lint, CLI tests, responsive widget tests and disposable WordPress database regression to pass. Observe real-provider and OTP delivery on a staging site before enabling an update on production.
 
 To build the same runtime archive locally from this source:
 
