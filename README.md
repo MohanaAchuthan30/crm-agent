@@ -1,6 +1,6 @@
-## CRM Agent V1.2.8 release candidate
+## CRM Agent V1.2.9 release candidate
 
-AI-only candidate: provider-generated interpretation and replies, model-selected approved evidence, no handwritten language maps or scripted replies. Forms remain available without a provider. See crm-agent/RELEASE-1.2.8.txt. The GitHub release workflow must pass all PHP and disposable WordPress regression tests before publishing.
+Conversation-first widget: privacy notice without a checkbox, contextual provider-suggested actions, on-demand menu, inline private email and OTP composer. Provider-generated interpretation and replies, model-selected approved evidence, no scripted conversational replies. Forms remain available without a provider. See crm-agent/RELEASE-1.2.9.txt. The GitHub release workflow must pass all PHP and disposable WordPress regression tests before publishing.
 
 # CRM Agent — GitHub release repository
 
@@ -17,7 +17,7 @@ Developer: Mohana Achuthan.
 ## First installation
 
 1. Back up WordPress including its database and CRM encryption key.
-2. On staging, install **crm-agent-v1.2.8-standalone.zip** in place of the current version.
+2. On staging, install **crm-agent-v1.2.9-standalone.zip** in place of the current version.
 3. Open WordPress → CRM Agent → Security & upgrades → GitHub plugin updates.
 4. Enter your public repository URL (or `owner/repo`), confirm that you control
    or trust the source, and save.
@@ -45,10 +45,10 @@ Option A: use the included GitHub Actions workflow.
 
 ```bash
 git add .
-git commit -m "Release CRM Agent 1.2.8"
+git commit -m "Release CRM Agent 1.2.9"
 git push origin main
-git tag -a v1.2.8 -m "CRM Agent 1.2.8"
-git push origin v1.2.8
+git tag -a v1.2.9 -m "CRM Agent 1.2.9"
+git push origin v1.2.9
 ```
 
 The workflow lints PHP/JS, runs the bundled CLI regression suite and disposable WordPress database tests, packages only
@@ -62,7 +62,7 @@ Do not manually publish an untested release candidate. Wait for the workflow's P
 To build the same runtime archive locally from this source:
 
 ```bash
-python3 crm-agent/tests/build_release.py --verify-tag v1.2.8 --output dist
+python3 crm-agent/tests/build_release.py --verify-tag v1.2.9 --output dist
 ```
 
 ## Security and staging
@@ -86,4 +86,4 @@ Local JS/static/package checks passed. This environment did not have PHP or
 live WordPress, so the PHP suite, Actions workflow and actual upgrade from
 a live GitHub Release have not been executed here. Run the workflow and
 staging procedure before enabling automatic installation. See
-crm-agent/RELEASE-1.2.8.txt.
+crm-agent/RELEASE-1.2.9.txt.

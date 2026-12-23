@@ -71,7 +71,7 @@ try {
         $input=$payload['contents'][0]['parts'][0]['text']??'';
         crma119_test_assert(strpos($input,'Approved poster artwork')!==false,'approved document reached provider payload');
         crma119_test_assert(strpos($input,'PRIVATE-SYNTHETIC-MARKER')===false,'unapproved document excluded from provider payload');
-        $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0']]);
+        $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry']);
         return ['headers'=>[],'body'=>wp_json_encode(['candidates'=>[['content'=>['parts'=>[['text'=>$response]]]]]]),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
     };
     add_filter('pre_http_request',$fake_model,10,3);
@@ -80,11 +80,13 @@ try {
         crma119_test_assert($status===200&&$live['external_ai']===true&&$live['provider']==='gemini','fresh public config exposes active provider, not key');
         [$status,$rejected]=crma119_test_rest('start',['consent'=>true,'external_ai'=>true,'external_provider'=>'gemini','external_policy'=>'stale']);
         crma119_test_assert($status===409,'stale policy cannot authorize external AI');
-        [$status,$new]=crma119_test_rest('start',['consent'=>true,'external_ai'=>true,'external_provider'=>'gemini','external_policy'=>$live['policy']]);
-        crma119_test_assert($status===200&&$new['external_ai']===true,'session created with Gemini consent');
+        [$status,$new]=crma119_test_rest('start',['notice_action'=>'continue-v1','external_ai'=>true,'external_provider'=>'gemini','external_policy'=>$live['policy']]);
+        crma119_test_assert($status===200&&$new['external_ai']===true,'session created by continuing after privacy notice');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'Good morning, I need poster designs','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&$reply['answer']==='We create poster artwork for Instagram campaigns. What format would you prefer?','actual chat route returns provider reply without document dump');
         crma119_test_assert($model_calls===1,'single provider call');
+        crma119_test_assert(($reply['next_action']??null)==='enquiry','model suggested contextual action returned');
+        crma119_test_assert((int)$wpdb->get_var("SELECT COUNT(*) FROM ".crma_table('events')." WHERE name='notice_continued'")===1,'notice continuation recorded');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'gemini'],$tokens[2]);
         crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$reply['answer']===null&&$model_calls===1,'old session cannot silently send to external provider');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'openai'],$new['token']);

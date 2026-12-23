@@ -69,3 +69,7 @@ $out=crma121_generate('Please explain the source',[],[],['provider'=>'gemini'],[
 check121($out==='The source describes a paragraph.'&&$mock_count===$before+2&&$approved===1&&count($received['approved_sources'])===1&&$received['approved_sources'][0]['id']==='d99p4','large corpus AI selection then full evidence');
 $mock_queue=['{"ids":["private"]}'];$before=$mock_count;
 check121(crma121_generate('Please explain',[],[],['provider'=>'gemini'],[],$medium,$detail,function(){return true;})===null&&$mock_count===$before+1,'AI selector cannot inject unapproved ID');
+
+$action=null;$prices=[];$identity=[];
+check121(crma121_parse('{"intent":"clarify","reply":"Could you clarify your project?","sources":[],"next_action":"enquiry"}',[],'I want a quote',$reason,$prices,$identity,$action)!==null&&$action==='enquiry','provider can suggest a safe opt-in workflow');
+check121(crma121_parse('{"intent":"clarify","reply":"Could you clarify your project?","sources":[],"next_action":"checkout"}',[],'I want a quote',$reason,$prices,$identity,$action)!==null&&$action===null,'unsupported model action discarded');

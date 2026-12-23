@@ -47,7 +47,7 @@ checks={
 'refused backup uses 4xx':"['response'=>403]" in m and "['response'=>409]" in m,
 'refused download uses 404':"wp_die('Document not found.','',['response'=>404])" in m,
 'backup includes profile and CAPTCHA options':"'crma118_profiles'" in m and "'crma119_captcha_secret'" in m,
-'version 1.2.8':"Version: 1.2.8" in b,
+'version 1.2.9':"Version: 1.2.9" in b,
 'portable author credit':"Author: Mohana Achuthan" in b,
 'current site title read from WordPress':"get_bloginfo('name','raw')" in (p/'agent121.php').read_text(),
 'no change in schema':"const CRMA_SCHEMA=1" in c,
@@ -60,7 +60,7 @@ checks={
 'Unicode number guard': "preg_match('/[\\p{N}\\p{Sc}]/u',$reply)" in (p/'agent121.php').read_text(),
 'no manual language or semantic maps': not any(name in (p/'agent121.php').read_text()+(p/'knowledge116.php').read_text() for name in ['crma127_concepts','crma127_lang','crma127_followup','crma127_local_scope','crma127_identity','crma123_social','crma123_retrieval_tokens','crma116_tokens','crma121_blocked']),
 'no legacy canned settings': not any(name in c+a for name in ["'greeting'=>","'fallback'=>","crma_area('greeting'","crma_area('fallback'"]),
-'no typed intent shortcuts': 'const norm=m.toLowerCase()' not in j and 'await chatReply(m,t)' in j,
+'no typed intent shortcuts': 'const norm=m.toLowerCase()' not in j and 'await chatReply(m,textarea)' in j,
 'fixture generation complete':len(list((p/'tests/fixtures').iterdir()))>=22,
 'staging runner guarded':"CRMA119_DISPOSABLE" in (p/'tests/wp-staging119.php').read_text(),
 }

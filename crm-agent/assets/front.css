@@ -43,3 +43,40 @@
 .crma-widget .crma-captcha{width:100%;max-width:100%;min-width:0;overflow:hidden;margin:8px 0}.crma-widget .crma-auth small{display:block;margin:4px 0;color:inherit}
 
 .crma-widget [hidden]{display:none!important}
+
+/* Conversation-first layout. Header and composer stay visible; only the timeline scrolls. */
+.crma-widget .crma-panel{display:flex;flex-direction:column;overflow:hidden;max-height:none}
+.crma-widget .crma-chat-header{flex:0 0 auto;gap:10px}
+.crma-widget .crma-chat-header>div:nth-child(2){overflow-wrap:anywhere}
+.crma-widget .crma-options{flex:none;min-width:44px;min-height:44px;padding:0;margin:0;border:1px solid currentColor;background:transparent;color:inherit;font-size:23px;line-height:1}
+.crma-widget[data-quick="0"] .crma-options{display:none!important}
+.crma-widget .crma-logout{flex:none;margin:0;min-height:44px;background:transparent;color:inherit;white-space:nowrap}
+.crma-widget .crma-content,.crma-widget.crma-floating .crma-content{flex:1 1 auto;min-height:120px;height:var(--crma-height,400px);max-height:min(55dvh,560px);overflow-y:auto;scrollbar-gutter:stable;scroll-behavior:auto}
+.crma-widget .crma-empty{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:100%;padding:16px;gap:4px;opacity:.85}
+.crma-widget .crma-empty strong{font-size:1.15em}
+.crma-widget .crma-empty p{margin:0;font-size:.9em;color:inherit}
+.crma-widget .crma-empty:has(+ .crma-history:not(:empty)){display:none}
+.crma-widget .crma-history{gap:var(--crma-gap,12px);min-width:0}
+.crma-widget .crma-msg{max-width:min(88%,640px);margin:0;word-break:normal;overflow-wrap:anywhere}
+.crma-widget .crma-system{align-self:center;max-width:100%;background:transparent;color:var(--crma-panel-bg-ink,#202723);font-size:13px;text-align:center;padding:6px 8px;opacity:.9}
+.crma-widget .crma-quick{border:1px solid #dce4df;border-radius:12px;margin:12px 0 0;padding:8px;gap:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.crma-widget .crma-quick button{min-height:44px;border-radius:9px;padding:8px;line-height:1.3}
+.crma-widget .crma-empty:has(~ .crma-quick:not([hidden])){min-height:45%}
+.crma-widget .crma-composer{flex:none;padding:10px var(--crma-pad,12px)}
+.crma-widget .crma-status{padding:0!important;margin:0 0 6px;text-align:start;font-size:13px;line-height:1.4}
+.crma-widget .crma-status:empty{display:none}
+.crma-widget .crma-flow-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.crma-widget .crma-flow-actions button{background:transparent;color:var(--crma-panel-bg-ink,#202723);border:1px solid #aab5b0;min-height:36px;font-size:12px;margin:0;padding:5px 10px}
+.crma-widget .crma-message .crma-private-input{display:block;width:100%;height:48px;min-width:0;margin:0;padding:11px 12px;border:1px solid #aab5b0;border-radius:10px;font:inherit;font-size:max(16px,var(--crma-font-size,16px));box-shadow:none;line-height:24px}
+.crma-widget .crma-privacy-note{color:var(--crma-panel-bg-ink,#202723);opacity:.82;font-size:11px;line-height:1.4;margin:7px 0 0;padding:0;overflow-wrap:anywhere}
+.crma-widget .crma-privacy-note a{color:inherit;text-decoration:underline}
+.crma-widget .crma-discovery,.crma-widget .crma-records{margin-top:12px}
+.crma-widget .crma-catalogue-prices{padding:10px;border:1px solid #ccd7d0;border-radius:10px;max-width:100%;overflow-wrap:anywhere}
+.crma-widget .crma-catalogue-prices p{margin:5px 0}
+.crma-widget.crma-floating .crma-panel{max-height:calc(100dvh - 94px);overflow:hidden}
+.crma-widget.crma-floating{bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-width:480px){.crma-widget .crma-chat-header{padding:10px;gap:7px}.crma-widget .crma-avatar{width:34px;height:34px}.crma-widget .crma-content,.crma-widget.crma-floating .crma-content{max-height:43dvh;padding:12px}.crma-widget .crma-composer{padding:10px}.crma-widget .crma-privacy-note{font-size:10.5px}.crma-widget .crma-message button[type=submit]{max-width:38vw}.crma-widget .crma-msg{max-width:94%}.crma-widget .crma-quick{grid-template-columns:1fr}.crma-widget .crma-logout{font-size:11px;padding:5px 7px}}
+.crma-widget [hidden]{display:none!important}
+.crma-widget .crma-message textarea[hidden],.crma-widget .crma-message .crma-private-input[hidden],.crma-widget .crma-composer .crma-message[hidden]{display:none!important}
+.crma-widget .crma-suggestion button{background:transparent;color:var(--crma-panel-bg-ink,#202723);border:1px solid #aab5b0;border-radius:20px;font-size:13px;min-height:44px;margin:10px 0 0;padding:8px 14px}
+.crma-widget .crma-records details .crma-msg{margin:8px 0}

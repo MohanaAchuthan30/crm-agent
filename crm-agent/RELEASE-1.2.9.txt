@@ -1,0 +1,23 @@
+CRM Agent 1.2.9 — Conversation-first widget release candidate
+Developer: Mohana Achuthan
+
+- Removed mandatory visitor consent checkbox and separate continue gate. A concise
+  visible processing notice and privacy link appear beneath the composer.
+  An intentional send/action registers a notice continuation; existing owner
+  authorization, current provider/policy validation and session controls remain.
+- Quick actions hidden initially and after normal turns. A menu opens on demand.
+  The model may return an allowlisted contextual next_action to show one relevant
+  optional action. It cannot trigger payment, verification or a private request.
+- Verification is performed in the original composer. Email and masked eight-digit
+  code are sent to dedicated OTP endpoints, not the AI chat route or transcript.
+  Invalid code, resend, change email and cancellation are handled in place.
+- Guided enquiry labels remain clearly system UI, not fake AI conversational
+  replies. Quotations, projects and authorized history remain available after
+  verification; the current transcript is not overwritten.
+- Header and composer remain visible; timeline scrolls separately, with responsive
+  mobile styling and unchanged WordPress appearance configuration.
+- Provider response validation, approved documents, storage, integrations,
+  versioned updater, and payment checks retained. No credentials packaged.
+
+Release candidate: run the GitHub PHP, responsive Playwright and disposable
+WordPress regression gates before publishing. This is not a live deployment.
