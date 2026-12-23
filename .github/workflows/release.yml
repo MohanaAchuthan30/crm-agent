@@ -100,12 +100,16 @@ jobs:
           cp /tmp/crma-dist/crm-agent-*-standalone.zip dist/
           sha256sum dist/*.zip
       - name: Publish immutable-by-policy release asset
-        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && [ "$COMMIT_MESSAGE" != "Publish CRM Agent $TAG" ]; then
+            echo "Validation-only main branch push; no release published."
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_REF_TYPE" = "branch" ]; then
             status=0
             git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null || status=$?
             if [ "$status" -ne 2 ]; then
