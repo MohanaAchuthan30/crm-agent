@@ -35,13 +35,13 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
       - name: Install test runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y php-cli php-xml php-mbstring php-zip php-mysql poppler-utils python3-pygments
+          sudo apt-get install -y php-cli php-xml php-mbstring php-zip php-mysql poppler-utils tesseract-ocr tesseract-ocr-eng python3-pygments
           php -v
           node -v
       - name: Verify version before testing
@@ -72,6 +72,7 @@ jobs:
           php crm-agent/tests/free-router.test.php
           php crm-agent/tests/updater120.test.php
           php crm-agent/tests/agent121.test.php
+          php crm-agent/tests/agent1214.test.php
           node crm-agent/tests/admin118.test.js
           node crm-agent/tests/captcha119.test.js
           php crm-agent/tests/agent122.test.php
@@ -86,7 +87,8 @@ jobs:
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          curl --fail --silent --show-error --location https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /tmp/crma-wp-cli.phar
+          curl --fail --silent --show-error --location https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar -o /tmp/crma-wp-cli.phar
+          echo "ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c  /tmp/crma-wp-cli.phar" | sha256sum -c -
           WP=/tmp/crma-wp-test
           php /tmp/crma-wp-cli.phar core download --path="$WP" --version=6.9
           php /tmp/crma-wp-cli.phar config create --path="$WP" --dbname=crm_test --dbuser=crm_test --dbpass=synthetic-ci-only --dbhost=127.0.0.1:33306
@@ -102,11 +104,11 @@ jobs:
       - name: Publish immutable-by-policy release asset
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && [ "$COMMIT_MESSAGE" != "Publish CRM Agent $TAG" ]; then
-            echo "Validation-only main branch push; no release published."
+            echo "Validation only; no release requested."
             exit 0
           fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_REF_TYPE" = "branch" ]; then
