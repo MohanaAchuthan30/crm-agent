@@ -12,7 +12,7 @@ function crma122_chat_state($cfg){
         elseif(empty($cfg['ai_consent'])||empty($cfg['ai_generation_optin']))$reason='owner_authorization';
     }
     $ready=$external&&$reason==='';
-    return ['provider'=>$id,'label'=>crma_providers()[$id]??'Forms only','external_ai'=>$ready,'mode'=>$ready?'ai':($external?'activation_required':($id==='browser'?'browser':'native')),'reason'=>$reason,'policy'=>$ready?crma122_policy($id):'storage-v1','version'=>CRMA_VERSION,'privacy_url'=>get_privacy_policy_url()?:home_url('/')];
+    return ['provider'=>$id,'label'=>crma_providers()[$id]??'Forms only','external_ai'=>$ready,'mode'=>$ready?'ai':($external?'activation_required':($id==='browser'?'browser':'native')),'reason'=>$reason,'policy'=>$ready?crma122_policy($id):'storage-v1','version'=>CRMA_VERSION,'privacy_url'=>get_privacy_policy_url()?:home_url('/'),'captcha_sitekey'=>function_exists('crma119_captcha_sitekey')?crma119_captcha_sitekey():'','otp_enabled'=>function_exists('crma14_captcha_ready')&&crma14_captcha_ready()];
 }
 function crma122_policy($id){
     // Restrict custom consent to the destination that was disclosed. Fits varchar(30).

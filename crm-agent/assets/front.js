@@ -17,8 +17,21 @@ function captchaApi(){
   });
   return captchaScript;
 }
-function init(root){if(root.dataset.crmaInit)return;root.dataset.crmaInit='1';const $=s=>root.querySelector(s);let liveConfig=null,externalConsent=false,token='',busy=false,verified=false,step='',purpose='',pending=null;let captchaWidget=null,captchaToken='',captchaLoading=null;let email='',draft='',savedRequest=false;const input=$('.crma-private-input'),textarea=$('.crma-message textarea'),send=$('.crma-send-label'),normalSend=send.textContent,normalPlaceholder=textarea.placeholder;const status=s=>{$('.crma-status').textContent=s;};const scroll=()=>{const c=$('.crma-content');c.scrollTop=c.scrollHeight;};const say=(role,text)=>{const p=make('p',text);p.className='crma-msg crma-'+role;$('.crma-empty').hidden=true;$('.crma-history').append(p);scroll();return p;};
-async function api(path,body={}){const u=new URL(root.dataset.api,location.href);if(u.origin!==location.origin)throw Error('CRM endpoint must use the current website.');if(u.searchParams.has('rest_route'))u.searchParams.set('rest_route',u.searchParams.get('rest_route').replace(/\/$/,'')+'/'+path);else u.pathname=u.pathname.replace(/\/$/,'')+'/'+path;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);try{const res=await fetch(u,{method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json','X-CRMA-Session':token},body:JSON.stringify(body)});const data=await res.json();if(!res.ok){const err=Error(data.message||'Request failed.');err.status=res.status;throw err;}return data;}finally{clearTimeout(timeout);}}
+function init(root){if(root.dataset.crmaInit)return;root.dataset.crmaInit='1';const $=s=>root.querySelector(s);let liveConfig=null,externalConsent=false,token='',busy=false,verified=false,step='',purpose='',pending=null;let captchaWidget=null,captchaToken='',captchaLoading=null,captchaAction='crma_otp';let email='',draft='',savedRequest=false;const input=$('.crma-private-input'),textarea=$('.crma-message textarea'),send=$('.crma-send-label'),normalSend=send.textContent,normalPlaceholder=textarea.placeholder;const status=s=>{$('.crma-status').textContent=s;};const scroll=()=>{const c=$('.crma-content');c.scrollTop=c.scrollHeight;};const say=(role,text)=>{const p=make('p',text);p.className='crma-msg crma-'+role;$('.crma-empty').hidden=true;$('.crma-history').append(p);scroll();return p;};
+async function api(path,body={}){const u=new URL(root.dataset.api,location.href);if(u.origin!==location.origin)throw Error('CRM endpoint must use the current website.');if(u.searchParams.has('rest_route'))u.searchParams.set('rest_route',u.searchParams.get('rest_route').replace(/\/$/,'')+'/'+path);else u.pathname=u.pathname.replace(/\/$/,'')+'/'+path;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);try{const res=await fetch(u,{method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json','X-CRMA-Session':token},body:JSON.stringify(body)});const data=await res.json();if(!res.ok){const err=Error(data.message||'Request failed.');err.status=res.status;err.code=data.code;throw err;}return data;}finally{clearTimeout(timeout);}}
+const storageKey='crma-session-v2:'+root.dataset.api;
+function saveToken(value){token=value;try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey);}catch{}}
+function savedToken(){try{const t=sessionStorage.getItem(storageKey);return /^[a-f0-9]{64}$/.test(t||'')?t:'';}catch{return '';}}
+async function restoreSession(){
+ const saved=savedToken();if(!saved)return;
+ saveToken(saved);
+ try{
+   await chatConfig();const d=await api('resume');
+   verified=d.verified===true;externalConsent=d.external_ai===true;
+   $('.crma-history').replaceChildren();for(const row of (Array.isArray(d.history)?d.history:[]))if(['user','agent','system'].includes(row.role)&&typeof row.body==='string')say(row.role,row.body);
+   $('.crma-active').hidden=false;$('.crma-logout').hidden=false;
+ }catch(e){saveToken('');verified=false;externalConsent=false;status('Could not restore chat. Start a new conversation.');}
+}
 async function run(fn){if(busy)return;busy=true;root.setAttribute('aria-busy','true');$('.crma-message button').disabled=true;try{await fn();}catch(e){status(e.name==='AbortError'?'Request timed out. Check status before retrying.':(e.status===401?'Session expired. Select End chat and start a new conversation.':e.message||'Request unavailable.'));}finally{busy=false;root.removeAttribute('aria-busy');$('.crma-message button').disabled=false;}}
 function button(label,fn,dest){const b=make('button',label);b.type='button';b.addEventListener('click',()=>run(fn));dest.append(b);return b;}
 const money=n=>'₹'+(Number(n)/100).toFixed(2);
@@ -30,7 +43,7 @@ async function chatConfig(){
  const d=await api('chat_config');
  if(typeof root!=='undefined'&&root.dataset.crmaVersion&&d.version!==root.dataset.crmaVersion)throw Error('The chat widget is out of date. Refresh this page or ask the site owner to clear the website cache.');
  if(typeof d.provider!=='string'||typeof d.external_ai!=='boolean')throw Error('Unable to check current chat settings. Please refresh.');
- liveConfig=d;
+ liveConfig=d;if(typeof d.captcha_sitekey==='string')root.dataset.captchaSitekey=d.captcha_sitekey;
  
  const privacy=$('.crma-privacy-link');if(privacy&&typeof d.privacy_url==='string'){try{const u=new URL(d.privacy_url,location.href);if(u.protocol==='https:'||u.protocol==='http:')privacy.href=u.href;}catch{}}
 
@@ -40,8 +53,10 @@ async function ensure(){
  if(token)return true;
  const current=await chatConfig();
  externalConsent=current.external_ai;
- const d=await api('start',{notice_action:'continue-v1',external_ai:externalConsent,external_provider:current.provider,external_policy:current.policy});
- token=d.token;externalConsent=d.external_ai===true;$('.crma-active').hidden=false;$('.crma-logout').hidden=false;return true;
+ let d;try{d=await api('start',{notice_action:'continue-v1',external_ai:externalConsent,external_provider:current.provider,external_policy:current.policy,captcha_token:captchaAction==='crma_start'?captchaToken:''});}
+ catch(e){if(e.code==='crma_start_challenge'){if(captchaAction==='crma_start'&&captchaToken)resetCaptcha();if(!root.dataset.captchaSitekey)throw e;$('.crma-captcha').hidden=false;await prepareCaptcha('crma_start');status('Complete the security check and send again.');return false;}throw e;}
+ if(captchaAction==='crma_start'){resetCaptcha();$('.crma-captcha').hidden=true;}
+ saveToken(d.token);externalConsent=d.external_ai===true;$('.crma-active').hidden=false;$('.crma-logout').hidden=false;return true;
 }
 function menu(open){$('.crma-quick').hidden=!open;$('.crma-options').setAttribute('aria-expanded',String(open));if(open)scroll();}
 function setStep(next,caption=''){
@@ -58,29 +73,34 @@ function setStep(next,caption=''){
  if(step){menu(false);$('.crma-suggestion').hidden=true;}
  if(step&&step!=='selection')(privateStep?input:textarea).focus();
 }
-function ask(text,next){say('system',text);setStep(next,text);}
-function prepareCaptcha(){
-  if(!root.dataset.captchaSitekey||captchaWidget!==null)return Promise.resolve();
+function guideBubble(d){if(d&&typeof d.answer==='string')say(d.route==='ai'?'agent':'system',d.answer);}
+function ask(d,next){guideBubble(d);setStep(next);}
+function prepareCaptcha(action='crma_otp'){
+  if(!root.dataset.captchaSitekey)return Promise.resolve();
+  if(captchaWidget!==null&&captchaAction!==action){try{window.turnstile.remove(captchaWidget);}catch{}captchaWidget=null;captchaToken='';}
+  if(captchaWidget!==null)return Promise.resolve();
+  captchaAction=action;
   if(!captchaLoading)captchaLoading=captchaApi().then(turnstile=>{
     const box=$('.crma-captcha');if(!box)throw Error('Security check unavailable.');
-    captchaWidget=turnstile.render(box,{sitekey:root.dataset.captchaSitekey,action:'crma_otp',size:box.clientWidth>0&&box.clientWidth<300?'compact':'flexible',callback:value=>{captchaToken=value;},'expired-callback':()=>{captchaToken='';},'error-callback':()=>{captchaToken='';status('Security check unavailable. Please retry.');}});
+    captchaWidget=turnstile.render(box,{sitekey:root.dataset.captchaSitekey,action:captchaAction,size:box.clientWidth>0&&box.clientWidth<300?'compact':'flexible',callback:value=>{captchaToken=value;},'expired-callback':()=>{captchaToken='';},'error-callback':()=>{captchaToken='';status('Security check unavailable. Please retry.');}});
   }).finally(()=>{captchaLoading=null;});
   return captchaLoading;
 }
 function resetCaptcha(){captchaToken='';if(captchaWidget!==null&&window.turnstile){try{window.turnstile.reset(captchaWidget);}catch{}}}
-function auth(why,reply){purpose=why;email='';if(reply)say('system',reply);setStep('email');if(root.dataset.captchaSitekey)void prepareCaptcha().catch(e=>status(e.message));}
+function auth(why,reply){purpose=why;email='';if(reply)guideBubble(reply);setStep('email');if(root.dataset.captchaSitekey)void prepareCaptcha().catch(e=>status(e.message));}
 async function requestCode(address){
+ if(liveConfig?.otp_enabled===false){status('Email verification is unavailable. Please contact the business.');return;}
  if(root.dataset.captchaSitekey){await prepareCaptcha();if(!captchaToken){status('Complete the security check before requesting a code.');return;}}
  let d;try{d=await api('otp',{email:address,captcha_token:captchaToken});}finally{resetCaptcha();}
  email=address;say('system',d.message);setStep('code');status('');
 }
 async function verifyCode(code){
  if(!/^\d{8}$/.test(code)){status('Enter the 8-digit code from your email.');return;}
- const d=await api('verify',{email,code,name:'',phone:''});token=d.token;verified=true;email='';setStep('');say('system','Email verified.');
+ const d=await api('verify',{email,code,name:'',phone:''});saveToken(d.token);verified=true;email='';setStep('');say('system','Email verified.');
  if(pending){try{const result=await api('requirements',pending);pending=null;savedRequest=true;$('.crma-discovery').hidden=true;say('system',result.message);}catch(e){$('.crma-discovery').hidden=false;setStep('selection');throw e;}}
  await refresh();textarea.focus();
 }
-async function guided(kind,message=''){const d=await api('guided',{kind,message});return d.answer;}
+async function guided(kind,message=''){const d=await api('guided',{kind,message});if(typeof d.answer!=='string'||!d.answer.trim())throw Error('A response is unavailable. Please try again.');return d;}
 // Only validated AI text enters an agent message bubble. Status and catalogue are UI.
 async function chatReply(m,t=null){
  $('.crma-suggestion').hidden=true;$('.crma-records').hidden=true;status('Thinking…');
@@ -94,8 +114,9 @@ async function chatReply(m,t=null){
      for(const p of d.catalogue_prices)list.append(make('p',p.title+' — INR '+p.price_inr));
      $('.crma-history').append(list);
    }
+   if(Array.isArray(d.reference_excerpts)&&d.reference_excerpts.length){const list=make('div');list.className='crma-catalogue-prices';list.append(make('strong','Reference details'));for(const x of d.reference_excerpts)list.append(make('p',x.text));$('.crma-history').append(list);}
    status('');
- }else status(['provider_changed','consent_required'].includes(d.route)?'Chat settings changed. End chat and start again.':'A response is unavailable. Please try again.');
+ }else {if(turn&&turn.remove)turn.remove();if(t&&!t.value)t.value=m;status(['provider_changed','consent_required'].includes(d.route)?'Chat settings changed. End chat and start again.':'A response is unavailable. Please try again.');}
  if(d.route==='ai'&&typeof d.answer==='string'&&d.answer.trim()&&d.next_action==='recover'){purpose='recover';if(verified)await refresh();else auth('recover','');return;}
  const suggestion=$('.crma-suggestion');if(suggestion){suggestion.replaceChildren();suggestion.hidden=true;
    if(d.route==='ai'&&typeof d.answer==='string'&&d.answer.trim()&&['services','enquiry'].includes(d.next_action)&&root.dataset.quick!=='0'){
@@ -106,7 +127,7 @@ async function chatReply(m,t=null){
  scroll();
 }
 async function intent(kind){
- menu(false);$('.crma-suggestion').hidden=true;await ensure();status('');$('.crma-records').hidden=true;
+ menu(false);$('.crma-suggestion').hidden=true;if(!await ensure())return;status('');$('.crma-records').hidden=true;
  if(kind==='services'){await chatReply('Explore services');return;}
  const reply=await guided(kind);
  if(kind==='recover'){say('user','My quotations & projects');if(verified){purpose='recover';await refresh();}else auth('recover',reply);return;}
@@ -120,10 +141,10 @@ $('.crma-message').addEventListener('submit',e=>{e.preventDefault();run(async()=
  if(step==='email'){if(!input.checkValidity()){status('Enter a valid email address.');return;}await requestCode(input.value.trim());return;}
  if(step==='code'){await verifyCode(input.value.trim());return;}
  if(step==='selection'){status('Select services and save your enquiry, or return to chat.');return;}
- const m=textarea.value.trim();if(!m)return;if(!token)status('Connecting…');await ensure();
+ const m=textarea.value.trim();if(!m)return;if(!token)status('Connecting…');if(!await ensure())return;
  if(step==='business'){const reply=await guided('business',m);say('user',m);$('.crma-business').value=m.slice(0,200);textarea.value='';ask(reply,'detail');return;}
  if(step==='detail'){const reply=await guided('detail',m);say('user',m);$('.crma-detail').value=m.slice(0,1800);textarea.value='';ask(reply,'budget');return;}
- if(step==='budget'){const v=m.replace(/[₹,\s]/g,'');if(!/^\d{1,8}(\.\d{1,2})?$/.test(v)){status('Enter a budget in rupees.');return;}const reply=await guided('budget',v);await catalogue();say('user',m);$('.crma-budget').value=v;textarea.value='';say('system',reply);setStep('selection');$('.crma-discovery').hidden=false;scroll();return;}
+ if(step==='budget'){const v=m.replace(/[₹,\s]/g,'');if(!/^\d{1,8}(\.\d{1,2})?$/.test(v)){status('Enter a budget in rupees.');return;}const reply=await guided('budget',v);await catalogue();say('user',m);$('.crma-budget').value=v;textarea.value='';guideBubble(reply);setStep('selection');$('.crma-discovery').hidden=false;scroll();return;}
  await chatReply(m,textarea);
 });});
 $('.crma-resend').addEventListener('click',()=>run(async()=>{if(root.dataset.captchaSitekey){setStep('email');input.value=email;status('Complete the security check to resend.');await prepareCaptcha();}else await requestCode(email);}));
@@ -131,6 +152,6 @@ $('.crma-change-email').addEventListener('click',()=>run(async()=>{resetCaptcha(
 $('.crma-cancel').addEventListener('click',()=>run(async()=>{pending=null;email='';resetCaptcha();$('.crma-discovery').hidden=true;setStep('');status('');textarea.focus();}));
 $('.crma-recommend').addEventListener('click',()=>run(async()=>{const d=await api('recommend',enquiry());$('.crma-estimate').textContent='Selected services: '+money(d.total)+' — '+(d.within_budget?'within budget':'above budget')+'. This is an estimate, not an accepted quotation.';scroll();}));
 $('.crma-submit-enquiry').addEventListener('click',()=>run(async()=>{if(savedRequest)return;const req=enquiry();if(!req.service_ids.length){status('Select at least one service.');return;}if(!verified){const reply=await guided('auth_enquiry');pending=req;$('.crma-discovery').hidden=true;auth('enquiry',reply);return;}const d=await api('requirements',req);savedRequest=true;say('system',d.message);$('.crma-discovery').hidden=true;setStep('');await refresh();}));
-$('.crma-logout').addEventListener('click',()=>run(async()=>{try{await api('logout');}finally{resetCaptcha();token='';verified=false;email='';pending=null;draft='';savedRequest=false;purpose='';setStep('');menu(false);externalConsent=false;liveConfig=null;$('.crma-active').hidden=true;$('.crma-logout').hidden=true;$('.crma-discovery').hidden=true;$('.crma-records').hidden=true;$('.crma-history').replaceChildren();$('.crma-records').replaceChildren();$('.crma-services').replaceChildren();$('.crma-estimate').textContent='';$('.crma-fixed-scope').checked=false;for(const el of root.querySelectorAll('input:not([type=checkbox]),textarea'))el.value='';$('.crma-empty').hidden=false;$('.crma-suggestion').hidden=true;status('Chat ended.');textarea.focus();}}));}
+$('.crma-logout').addEventListener('click',()=>run(async()=>{try{await api('logout');}finally{resetCaptcha();saveToken('');verified=false;email='';pending=null;draft='';savedRequest=false;purpose='';setStep('');menu(false);externalConsent=false;liveConfig=null;$('.crma-active').hidden=true;$('.crma-logout').hidden=true;$('.crma-discovery').hidden=true;$('.crma-records').hidden=true;$('.crma-history').replaceChildren();$('.crma-records').replaceChildren();$('.crma-services').replaceChildren();$('.crma-estimate').textContent='';$('.crma-fixed-scope').checked=false;for(const el of root.querySelectorAll('input:not([type=checkbox]),textarea'))el.value='';$('.crma-empty').hidden=false;$('.crma-suggestion').hidden=true;status('Chat ended.');textarea.focus();}}));if(savedToken())void run(restoreSession);}
 function parentVisible(w){for(let e=w.parentElement;e;e=e.parentElement){const c=getComputedStyle(e);if(e.hidden||c.display==='none'||c.visibility==='hidden')return false;}return true;}
 function scan(){const widgets=Array.from(document.querySelectorAll('.crma-widget'));const editor=document.body?.classList.contains('elementor-editor-active')||document.body?.classList.contains('elementor-editor-preview');if(editor){widgets.forEach(w=>{w.hidden=false;init(w);});return;}const visible=widgets.filter(parentVisible);const active=visible.find(w=>w.dataset.crmaInit==='1'&&!w.hidden);const primary=active||visible.find(w=>['consultation','lead','tracking'].includes(w.dataset.mode))||visible[0];for(const w of widgets){if(w===primary){w.hidden=false;init(w);}else w.hidden=true;}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();let queued=false;function scheduleScan(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;scan();});}new MutationObserver(scheduleScan).observe(document.documentElement,{childList:true,subtree:true});window.addEventListener('resize',scheduleScan);})();

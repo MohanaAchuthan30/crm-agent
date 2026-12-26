@@ -1,6 +1,9 @@
-## CRM Agent V1.2.11 release candidate
+# CRM Agent 1.2.14 — Round 2 QA remediation revision
+This package retains the requested version 1.2.14. Replace manually on staging if the installed version is already 1.2.14; the GitHub updater does not install identical versions. Do not overwrite a published release or tag. Configure Turnstile under Security before offering private email verification. Ordinary chat is not blocked by the extra burst challenge when Turnstile is unconfigured; existing per-IP and AI limits still apply. Default AI network limit: 12 provider allocations/hour; site 100/hour, configurable. Email: 3 per recipient/hour, 10/day, 12 per network/hour, 200 site-wide/day (configurable). Conversation, event and consent deletion is OFF unless the owner explicitly opts in and acknowledges a backup; a 90-day period is suggested. The last 20% of the total AI budget is reserved for verified customers; commercial records are retained. Uninstall retains data unless expressly opted in. Backup restoration is a reviewed staging migration. Test all provider and knowledge flows before production.
 
-Automatic latest-turn language and script matching; secure owner-assigned project retrieval. Conversation-first widget: privacy notice without a checkbox, contextual provider-suggested actions, on-demand menu, inline private email and OTP composer. Provider-generated interpretation and replies, model-selected approved evidence, no scripted conversational replies. Forms remain available without a provider. See crm-agent/RELEASE-1.2.11.txt. The GitHub release workflow must pass all PHP and disposable WordPress regression tests before publishing.
+## CRM Agent V1.2.14 release candidate
+
+Automatic latest-turn language and script matching; secure owner-assigned project retrieval. Conversation-first widget: privacy notice without a checkbox, contextual provider-suggested actions, on-demand menu, inline private email and OTP composer. Provider-generated interpretation and replies, model-selected approved evidence, no scripted conversational replies. Forms remain available without a provider. See crm-agent/RELEASE-1.2.14.txt. The GitHub release workflow must pass all PHP and disposable WordPress regression tests before publishing.
 
 # CRM Agent — GitHub release repository
 
@@ -17,7 +20,7 @@ Developer: Mohana Achuthan.
 ## First installation
 
 1. Back up WordPress including its database and CRM encryption key.
-2. On staging, install **crm-agent-v1.2.11-standalone.zip** in place of the current version.
+2. On staging, install **crm-agent-v1.2.14-standalone.zip** in place of the current version.
 3. Open WordPress → CRM Agent → Security & upgrades → GitHub plugin updates.
 4. Enter your public repository URL (or `owner/repo`), confirm that you control
    or trust the source, and save.
@@ -45,10 +48,10 @@ Option A: use the included GitHub Actions workflow.
 
 ```bash
 git add .
-git commit -m "Release CRM Agent 1.2.11"
+git commit -m "Release CRM Agent 1.2.14"
 git push origin main
-git tag -a v1.2.11 -m "CRM Agent 1.2.11"
-git push origin v1.2.11
+git tag -a v1.2.14 -m "CRM Agent 1.2.14"
+git push origin v1.2.14
 ```
 
 Every push to main runs PHP/JS lint, CLI regression tests, responsive browser journeys and a disposable WordPress database regression on the package itself. These branch validation runs never publish a release. A tag push or manual release workflow repeats the complete gate and publishes the exact ZIP tested on disposable WordPress only if all checks pass.
@@ -61,7 +64,7 @@ Do not manually publish an untested release candidate. Wait for the workflow's P
 To build the same runtime archive locally from this source:
 
 ```bash
-python3 crm-agent/tests/build_release.py --verify-tag v1.2.11 --output dist
+python3 crm-agent/tests/build_release.py --verify-tag v1.2.14 --output dist
 ```
 
 ## Security and staging
@@ -85,9 +88,9 @@ Local JS/static/package checks passed. This environment did not have PHP or
 live WordPress, so the PHP suite, Actions workflow and actual upgrade from
 a live GitHub Release have not been executed here. Run the workflow and
 staging procedure before enabling automatic installation. See
-crm-agent/RELEASE-1.2.11.txt.
+crm-agent/RELEASE-1.2.14.txt.
 
-### V1.2.11 language pipeline
+### V1.2.14 language pipeline
 
 Every turn uses isolated language identification, grounded draft generation,
 localization, and independent language/meaning review through the configured
@@ -109,3 +112,6 @@ Ordinary main pushes validate; commit exactly `Publish CRM Agent v1.2.12` to pub
 In Knowledge centre → Google Drive, choose Public sharing link (default), paste a file link, and import. Google Drive General access must allow Anyone with the link (Viewer) and downloads. No API key or service account is used. Public folder preview reads visible Google links only, up to 30; if unavailable paste individual file links. Private account mode remains optional. Imported content is still explicitly reviewed before use by AI. A public link becoming restricted does not delete previously imported local knowledge; revoke or delete it in CRM as needed.
 
 Publish via exact commit message `Publish CRM Agent v1.2.13`.
+
+### 1.2.14 — bounded AI retrieval and expanded knowledge
+Single provider-generated turn for smaller contexts; large contexts use AI query expansion plus full-corpus ranking. Approved text only, verified against current revisions, encrypted short-lived cache, exact cited reference excerpts, expanded office formats, re-extraction and reviewed batch approval, last-turn timing diagnostics. No automatic customer-facing publication. Publish via exact commit message `Publish CRM Agent v1.2.14`.

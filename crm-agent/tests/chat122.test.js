@@ -7,7 +7,7 @@ const els={};const $=s=>els[s]??(els[s]={hidden:true,textContent:'',href:''});
 let queue=[],calls=[];
 const state={provider:'gemini',label:'Google Gemini',external_ai:true,policy:'storage-ai-gemini-v3',privacy_url:'https://example.test/privacy',version:'1.2.11'};
 const ctx={ $,URL,location:{href:'https://example.test/'},root:{dataset:{crmaVersion:'1.2.11'}},api:async(path,body)=>{calls.push([path,body]);if(!queue.length)throw Error('unexpected request');const v=queue.shift();if(v instanceof Error)throw v;return v;}};
-vm.createContext(ctx);vm.runInContext('let liveConfig=null,token="",externalConsent=false;'+helper+';globalThis.t={ensure,reset:()=>{liveConfig=null;token="";externalConsent=false;},consent:()=>externalConsent}',ctx);
+vm.createContext(ctx);vm.runInContext('let liveConfig=null,token="",externalConsent=false,captchaAction="crma_otp",captchaToken="";function saveToken(t){token=t;}'+helper+';globalThis.t={ensure,reset:()=>{liveConfig=null;token="";externalConsent=false;},consent:()=>externalConsent}',ctx);
 let n=0;function ck(x,label){assert.ok(x,label);console.log('PASS '+label);n++;}
 (async()=>{
  ck(!markup.includes('crma-accept')&&!markup.includes('crma-consent-continue')&&!markup.includes('crma-local-only'),'no consent checkbox or modal');
@@ -28,8 +28,17 @@ let n=0;function ck(x,label){assert.ok(x,label);console.log('PASS '+label);n++;}
  queue=[{answer:'Provider-generated response',route:'ai',catalogue_prices:[{title:'Poster artwork',price_inr:'1200.00'}]}];await ui.reply('Price?');
  ck(bubbles.at(-1)[1]==='Provider-generated response'&&bubbles.at(-1)[0]==='agent'&&notice==='','validated model prose displayed verbatim');
  ck(cards.length===1&&cards[0].children[1].text.includes('1200.00'),'catalogue facts separated');
+ queue=[{answer:'Here are the pricing details.',route:'ai',reference_excerpts:[{text:'Artwork costs ₹2,500 including tax.'}]}];await ui.reply('What is the package price?');ck(cards.at(-1).children[1].text==='Artwork costs ₹2,500 including tax.','exact document evidence displayed separately as plain text');
  queue=[{answer:'Old local scripted reply',route:'native'}];await ui.reply('Hello');ck(bubbles.at(-1)[0]==='user','native response rejected');
  queue=[{answer:'Provider verification guidance',route:'ai',next_action:'recover'}];await ui.reply('My project status');ck(authCalls===1&&refreshCalls===0,'model recovery starts inline verification without prior private lookup');
  ui.setVerified();queue=[{answer:'Provider retrieval guidance',route:'ai',next_action:'recover'}];await ui.reply('My project status');ck(authCalls===1&&refreshCalls===1,'verified model recovery refreshes private records directly');
+ const restored=source.slice(source.indexOf('const storageKey='),source.indexOf('async function run('));
+ const store=new Map(), history=[];const resumeEl={hidden:true,replaceChildren(){history.length=0;}};
+ const restoreCtx={root:{dataset:{api:'https://example.test/wp-json/crm-agent/v1/'}},sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},chatConfig:async()=>{},api:async route=>{assert.equal(route,'resume');return {verified:true,external_ai:true,history:[{role:'user',body:'Hello'},{role:'agent',body:'AI reply'}]};},$:()=>resumeEl,say:(r,t)=>history.push([r,t]),status(){}};
+ vm.createContext(restoreCtx);vm.runInContext('let token="",verified=false,externalConsent=false;'+restored+';globalThis.r={saveToken,savedToken,restoreSession,state:()=>({verified,externalConsent,token})}',restoreCtx);
+ const session='a'.repeat(64);restoreCtx.r.saveToken(session);await restoreCtx.r.restoreSession();
+ ck(restoreCtx.r.state().verified&&history.length===2&&restoreCtx.r.savedToken()===session,'reload restores authenticated transcript from server');
+ ck([...store.values()].every(v=>v===session),'browser stores only opaque token, not transcript');
+ restoreCtx.r.saveToken('');ck(store.size===0,'sign out clears resume token');
  console.log(n+' checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

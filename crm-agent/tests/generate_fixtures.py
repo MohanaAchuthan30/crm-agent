@@ -43,3 +43,7 @@ central=bad.index(b'PK\x01\x02')
 bad[central+16]^=1
 (out/'crc.zip').write_bytes(bad)
 print(f'Generated {len(list(out.iterdir()))} fixtures in {out}')
+pptx=archive([('[Content_Types].xml',content),('ppt/presentation.xml',b'<presentation/>'),('ppt/slides/slide1.xml',b'<slide><p><t>Synthetic presentation service</t></p></slide>')])
+odt=archive([('mimetype','application/vnd.oasis.opendocument.text'),('content.xml',b'<doc><p>Synthetic open document</p></doc>')])
+ods=archive([('mimetype','application/vnd.oasis.opendocument.spreadsheet'),('content.xml',b'<doc><table><table-row><table-cell><p>Synthetic open sheet</p></table-cell></table-row></table></doc>')])
+save('expanded-formats.zip',[('nested/guide.pptx',pptx),('nested/guide.odt',odt),('nested/guide.ods',ods),('nested/table.tsv','Name\tCost\nPackaging\t100'),('nested/__MACOSX/._guide.pptx',b'ignored'),('nested/.DS_Store',b'ignored')])

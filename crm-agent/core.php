@@ -5,19 +5,19 @@ function crma_table($name){global $wpdb; if(!in_array($name,['sessions','custome
 function crma_install(){if((int)get_option('crma_schema',0)>CRMA_SCHEMA)wp_die('A newer CRM Agent schema is installed. Downgrade refused.');if(!function_exists('openssl_encrypt'))wp_die('CRM Agent requires PHP OpenSSL.');if((int)get_option('crma_schema',0)===CRMA_SCHEMA){if(!crma_ready())wp_die('CRM Agent key or schema mismatch. Restore the original configuration.');return;}global $wpdb; require_once ABSPATH.'wp-admin/includes/upgrade.php';$c=$wpdb->get_charset_collate();$defs=[
 'sessions'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, token char(64) NOT NULL, customer bigint unsigned NOT NULL DEFAULT 0, expires bigint NOT NULL, PRIMARY KEY  (id), UNIQUE KEY token (token)',
 'customers'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, email_hash char(64) NOT NULL, details longtext NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id), UNIQUE KEY email_hash (email_hash)',
-'messages'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, session_id bigint unsigned NOT NULL, customer bigint unsigned NOT NULL DEFAULT 0, role varchar(12) NOT NULL, body longtext NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id), KEY session_id (session_id), KEY customer (customer)',
+'messages'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, session_id bigint unsigned NOT NULL, customer bigint unsigned NOT NULL DEFAULT 0, role varchar(12) NOT NULL, body longtext NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id), KEY session_id (session_id), KEY customer (customer), KEY created (created)',
 'otp'=>'email_hash char(64) NOT NULL, session_id bigint unsigned NOT NULL, code_hash char(64) NOT NULL, expires bigint NOT NULL, PRIMARY KEY  (email_hash,session_id)',
 'limits'=>'bucket char(64) NOT NULL, hits int unsigned NOT NULL DEFAULT 0, expires bigint NOT NULL, PRIMARY KEY  (bucket)',
 'knowledge'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, question text NOT NULL, answer longtext NOT NULL, PRIMARY KEY  (id)',
 'services'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, title varchar(200) NOT NULL, description text NOT NULL, price bigint unsigned NOT NULL, PRIMARY KEY  (id)',
 'quotes'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, customer bigint unsigned NOT NULL, scope text NOT NULL, amount bigint unsigned NOT NULL, status varchar(30) NOT NULL, created bigint NOT NULL, expires bigint NOT NULL DEFAULT 0, request_key char(64) DEFAULT NULL, PRIMARY KEY  (id), KEY customer (customer), UNIQUE KEY request_key (request_key)',
 'projects'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, customer bigint unsigned NOT NULL, quote_id bigint unsigned NOT NULL, title varchar(200) NOT NULL, status varchar(200) NOT NULL, PRIMARY KEY  (id), KEY customer (customer), UNIQUE KEY quote_id (quote_id)',
-'events'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, session_id bigint unsigned NOT NULL, customer bigint unsigned NOT NULL, name varchar(50) NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id), KEY created (created)',
+'events'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, session_id bigint unsigned NOT NULL, customer bigint unsigned NOT NULL, name varchar(50) NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id), KEY created (created), KEY session_created (session_id,created), KEY name_created (name,created), KEY customer_created (customer,created)',
 'gaps'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, topic_hash char(64) NOT NULL, customer bigint unsigned NOT NULL, topic varchar(190) NOT NULL, PRIMARY KEY  (id), UNIQUE KEY dedup (topic_hash,customer)',
 'documents'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, title varchar(200) NOT NULL, body longtext NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id)',
 'payments'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, quote_id bigint unsigned NOT NULL, customer bigint unsigned NOT NULL, receipt varchar(40) NOT NULL, merchant varchar(100) NOT NULL, amount bigint unsigned NOT NULL, order_id varchar(80) DEFAULT NULL, payment_id varchar(80) DEFAULT NULL, status varchar(30) NOT NULL, created bigint NOT NULL, updated bigint NOT NULL, PRIMARY KEY  (id), UNIQUE KEY quote_id (quote_id), UNIQUE KEY receipt (receipt), UNIQUE KEY order_id (order_id), UNIQUE KEY payment_id (payment_id)',
 'reports'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, owner bigint unsigned NOT NULL, title varchar(100) NOT NULL, config text NOT NULL, PRIMARY KEY  (id), KEY owner (owner)',
-'consents'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, session_id bigint unsigned NOT NULL, policy varchar(30) NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id), KEY session_id (session_id)',
+'consents'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, session_id bigint unsigned NOT NULL, policy varchar(30) NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id), KEY session_id (session_id), KEY created (created)',
 'audit'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, actor bigint unsigned NOT NULL, action varchar(50) NOT NULL, outcome varchar(20) NOT NULL, created bigint NOT NULL, PRIMARY KEY  (id), KEY created (created)',
 'requirements'=>'id bigint unsigned NOT NULL AUTO_INCREMENT, customer bigint unsigned NOT NULL, details longtext NOT NULL, created bigint NOT NULL, request_key char(64) DEFAULT NULL, PRIMARY KEY  (id), KEY customer (customer), UNIQUE KEY request_key (request_key)'];
 foreach($defs as $n=>$sql){$t=crma_table($n);dbDelta("CREATE TABLE $t (\n".preg_replace('/, (?![^()]*\))/',",\n",$sql)."\n) ENGINE=InnoDB $c;");if($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($t)))!==$t) wp_die('CRM Agent schema installation failed.');$engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$t));if(strtolower((string)$engine)!=='innodb')wp_die('CRM Agent requires InnoDB for its own tables.');$expected=[];foreach(preg_split('/, (?![^()]*\))/', $sql) as $def){if(preg_match('/^([a-z_][a-z_0-9]*) (?:bigint|int|char|varchar|text|longtext)\b/',$def,$match))$expected[]=$match[1];}$columns=$wpdb->get_col("SHOW COLUMNS FROM $t");if(array_diff($expected,(array)$columns))wp_die('CRM Agent database columns are incomplete.');}if(!get_option('crma_master_key')){if((int)get_option('crma_schema',0)!==0)wp_die('CRM encryption key missing. Restore backup before continuing.');add_option('crma_master_key',bin2hex(random_bytes(32)),'',false);}if(!preg_match('/^[a-f0-9]{64}$/D',(string)get_option('crma_master_key')))wp_die('CRM encryption key invalid.');$fp=hash('sha256',get_option('crma_master_key'));$stored=get_option('crma_key_fingerprint','');if($stored!==''&&!hash_equals($stored,$fp))wp_die('CRM encryption key mismatch. Restore original key.');add_option('crma_key_fingerprint',$fp,'',false);update_option('crma_schema',CRMA_SCHEMA,false);add_option('crma_config',['name'=>'CRM Agent','provider'=>'rules','model'=>'gpt-4o-mini','color'=>'#17211e'], '',false);add_option('crma_enabled','0','',false);}
@@ -35,7 +35,9 @@ function crma_ip() {
 }
 function crma_session($r){global $wpdb;$token=$r->get_header('x-crma-session');if(!preg_match('/^[a-f0-9]{64}$/D',(string)$token))return null;$t=crma_table('sessions');return $wpdb->get_row($wpdb->prepare("SELECT * FROM $t WHERE token=%s AND expires>%d",crma_hash($token),time()));}
 function crma_event($s,$name){global $wpdb;$wpdb->insert(crma_table('events'),['session_id'=>(int)$s->id,'customer'=>(int)$s->customer,'name'=>$name,'created'=>time()]);}
-function crma_start($r){global $wpdb;if(!crma119_ip('start',120))return crma_error('Please try later.',429);$notice=$r->get_param('notice_action')==='continue-v1';if(!$notice&&$r->get_param('consent')!==true)return crma_error('Privacy acknowledgement required.');$cfg=crma_cfg();$provider=crma_active_provider($cfg);$policy='storage-v1'; $state=crma122_chat_state($cfg);if($r->get_param('external_ai')===true){if(!$state['external_ai']||($r->get_param('external_provider')!==$provider||$r->get_param('external_policy')!==$state['policy']))return crma_error('Chat settings changed. Review the current privacy options and try again.',409);$policy=crma122_policy($provider);}$token=bin2hex(random_bytes(32));if(!$wpdb->insert(crma_table('sessions'),['token'=>crma_hash($token),'customer'=>0,'expires'=>time()+86400]))return crma_error();$s=(object)['id'=>$wpdb->insert_id,'customer'=>0];if(!$wpdb->insert(crma_table('consents'),['session_id'=>$s->id,'policy'=>$policy,'created'=>time()])){$wpdb->delete(crma_table('sessions'),['id'=>$s->id]);return crma_error();}crma_event($s,$notice?'notice_continued':'privacy_checkbox');crma_event($s,'chat_started');return ['token'=>$token,'external_ai'=>$policy!=='storage-v1','provider'=>$provider];}
+function crma_start($r){global $wpdb;if(!crma119_ip('start',120))return crma_error('Please try later.',429);$notice=$r->get_param('notice_action')==='continue-v1';if(!$notice&&$r->get_param('consent')!==true)return crma_error('Privacy acknowledgement required.');$cfg=crma_cfg();$provider=crma_active_provider($cfg);$policy='storage-v1'; $state=crma122_chat_state($cfg);if($r->get_param('external_ai')===true){if(!$state['external_ai']||($r->get_param('external_provider')!==$provider||$r->get_param('external_policy')!==$state['policy']))return crma_error('Chat settings changed. Review the current privacy options and try again.',409);if(crma14_captcha_ready()&&crma14_start_required()&&!crma119_captcha_ok($r->get_param('captcha_token'),'crma_start')){
+        return new WP_Error('crma_start_challenge','Complete the security check and retry.',['status'=>429]);
+    }$policy=crma122_policy($provider);}$token=bin2hex(random_bytes(32));if(!$wpdb->insert(crma_table('sessions'),['token'=>crma_hash($token),'customer'=>0,'expires'=>time()+86400]))return crma_error();$s=(object)['id'=>$wpdb->insert_id,'customer'=>0];if(!$wpdb->insert(crma_table('consents'),['session_id'=>$s->id,'policy'=>$policy,'created'=>time()])){$wpdb->delete(crma_table('sessions'),['id'=>$s->id]);return crma_error();}crma_event($s,$notice?'notice_continued':'privacy_checkbox');crma_event($s,'chat_started');return ['token'=>$token,'external_ai'=>$policy!=='storage-v1','provider'=>$provider];}
 function crma_safe_contact($v,$n){return is_string($v)?sanitize_text_field(substr($v,0,$n)):'';}
 function crma_email($r){$raw=$r->get_param('email');if(!is_string($raw))return ''; $e=strtolower(trim($raw));return strlen($e)<=254&&is_email($e)?$e:'';}
 function crma_request_otp($r, $s) {
@@ -44,8 +46,10 @@ function crma_request_otp($r, $s) {
     $email = crma_email($r);
     if (!$email) return crma_error('Enter a valid email.');
     $hash = crma_hash($email);
+    if (!crma14_captcha_ready()) return crma_error('Email verification is not available until the website configures its security check.',503);
     if (!crma119_otp_allowed('request', $s, $hash)) return crma_error('Please try later.', 429);
     if (!crma119_captcha_ok($r->get_param('captcha_token'))) return crma_error('Complete the security check and retry.', 400);
+    if (!crma14_mail_allowed($hash)) return crma_error('Please try later.',429);
     $code = (string) random_int(10000000, 99999999);
     $sessions = crma_table('sessions');
     if ($wpdb->query('START TRANSACTION') === false) return crma_error('Verification unavailable.', 503);
@@ -120,27 +124,33 @@ function crma_verify_otp($r, $s) {
     }
 }
 
+function crma14_valid_message($m){
+    return is_string($m)&&strlen($m)<=7200&&preg_match('//u',$m)&&
+        (function_exists('mb_strlen')?mb_strlen($m,'UTF-8'):preg_match_all('/./us',$m))<=1800;
+}
 function crma_normal($s){$s=trim(preg_replace('/\s+/u',' ',(string)$s));return function_exists('mb_strtolower')?mb_strtolower($s,'UTF-8'):strtolower($s);}
 function crma_gap_topic($m){$m=preg_replace('~https?://\S+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\+?\d[\d ()-]{6,}\d~iu','[redacted]',$m);$m=sanitize_text_field($m);return function_exists('mb_substr')?mb_substr($m,0,160,'UTF-8'):substr($m,0,160);}
 function crma_chat($r,$s){
  global $wpdb;
+ $started=microtime(true);$timing=[];$excerpts=[];
  if(!crma_limit('chat:'.$s->id,60,3600)||!crma119_ip('chat',600))return crma_error('Please try later.',429);
  $raw=$r->get_param('message');if(!is_string($raw))return crma_error('Invalid message.');
- $m=trim($raw);if(!$m||strlen($m)>2000||!preg_match('//u',$m))return crma_error('Enter a message up to 2,000 bytes.');
+ $m=trim($raw);if(!$m||!crma14_valid_message($m))return crma_error('Enter a message up to 1,800 characters.');
  $rows=$wpdb->get_results('SELECT id,question,answer FROM '.crma_table('knowledge').' ORDER BY id');
  $services=crma_catalogue()['services'];$cfg=crma_cfg();$cfg['provider']=crma_active_provider($cfg);$answer=null;$engine='native';
  $state=crma122_chat_state($cfg);
  $route=crma122_route($state,$r->get_param('external_ai'),$r->get_param('external_provider'),$state['external_ai']&&crma121_session_consent($s,$cfg['provider']),true);
  $detail='';$catalogue_prices=[];$identity=[];$next_action=null;$used_sources=[];$docs=[];
  if($route==='ai'){
-   if(!crma_limit('ai-global',100,3600))$route='rate_limited';
+   if(!crma14_ai_allowed($s))$route='rate_limited';
    else{
      $finger=crma118_fingerprint($cfg['provider']);
-     $docs=crma121_approved_documents();
-     $answer=crma1211_generate($m,$rows,$services,$cfg,crma121_history($s),$docs,$detail,function()use($cfg,$s,$finger){
+     $docs=crma1214_documents($timing);
+     $timing['load_ms']=(int)round((microtime(true)-$started)*1000);
+     $answer=crma1214_generate($m,$rows,$services,$cfg,crma121_history($s),$docs,$detail,function()use($cfg,$s,$finger){
          $current=crma122_chat_state(crma_cfg());
-         return $current['external_ai']&&$current['provider']===$cfg['provider']&&hash_equals($finger,crma118_fingerprint($cfg['provider']))&&crma121_session_consent($s,$cfg['provider'])&&crma_limit('ai-global',100,3600);
-     },$catalogue_prices,$identity,$next_action,(int)$s->customer>0,$used_sources);
+         return $current['external_ai']&&$current['provider']===$cfg['provider']&&hash_equals($finger,crma118_fingerprint($cfg['provider']))&&crma121_session_consent($s,$cfg['provider'])&&crma14_ai_allowed($s);
+     },$catalogue_prices,$identity,$next_action,(int)$s->customer>0,$used_sources,$excerpts,$timing);
      if($answer!==null)$engine=$cfg['provider'];else $route='provider_error';
    }
  }
@@ -150,9 +160,10 @@ function crma_chat($r,$s){
    if($s->customer){$topic=crma_gap_topic($m);$wpdb->query($wpdb->prepare('INSERT IGNORE INTO '.crma_table('gaps').' (topic_hash,customer,topic) VALUES (%s,%d,%s)',crma_hash(crma_normal($topic)),$s->customer,$topic));}
    $event='unanswered';
  }else $event='answered';
- if(!crma116_store_turn($s,$m,$answer??'','agent',$identity))return crma_error('Session changed or message could not be saved.',409);
+ $record=$answer??'';if($answer!==null)foreach($excerpts as $excerpt)$record.="\n\n".$excerpt['text'];
+ if(!crma116_store_turn($s,$m,$record,'agent',$identity))return crma_error('Session changed or message could not be saved.',409);
  if($answer!==null)update_option('crma1212_last_evidence',['at'=>time(),'approved_documents'=>count($docs),'source_ids'=>array_slice($used_sources,0,3)],false);
- crma_event($s,$event);return ['answer'=>$answer,'engine'=>$engine,'route'=>$route,'catalogue_prices'=>$catalogue_prices,'next_action'=>$answer!==null?$next_action:null];
+ crma_event($s,$event);$timing['total_ms']=(int)round((microtime(true)-$started)*1000);$timing['at']=time();$timing['route']=$route;crma1214_record_timing($timing,$cfg['provider']);return ['reference_excerpts'=>$excerpts,'answer'=>$answer,'engine'=>$engine,'route'=>$route,'catalogue_prices'=>$catalogue_prices,'next_action'=>$answer!==null?$next_action:null];
 }
 // Project records are assigned by the site owner, not the model or visitor.
 function crma1210_create_project($quote_id,$title,$status){
@@ -164,7 +175,16 @@ function crma1210_create_project($quote_id,$title,$status){
  return $wpdb->query($wpdb->prepare("INSERT IGNORE INTO $p (customer,quote_id,title,status) SELECT q.customer,q.id,%s,%s FROM $q q INNER JOIN $c c ON c.id=q.customer WHERE q.id=%d",$title,$status,(int)$quote_id))===1;
 }
 function crma_private($r,$s){global $wpdb;if(!$s->customer)return crma_error('Verify your email first.',403);$q=crma_table('quotes');$p=crma_table('projects');$m=crma_table('messages');$quotes=$wpdb->get_results($wpdb->prepare("SELECT id,scope,amount,status,expires FROM $q WHERE customer=%d ORDER BY id DESC LIMIT 100",$s->customer),ARRAY_A);foreach($quotes as &$quote){if($quote['status']==='approved_unpaid'&&(int)$quote['expires']>0&&(int)$quote['expires']<time())$quote['status']='expired';}unset($quote);$projects=$wpdb->get_results($wpdb->prepare("SELECT p.id,p.title,p.status,p.quote_id,q.scope FROM $p p INNER JOIN $q q ON q.id=p.quote_id AND q.customer=p.customer WHERE p.customer=%d ORDER BY p.id DESC LIMIT 100",$s->customer),ARRAY_A);$paid=(bool)$wpdb->get_var($wpdb->prepare("SELECT id FROM $q WHERE customer=%d AND status='test_paid' LIMIT 1",$s->customer));$history=$wpdb->get_results($wpdb->prepare("SELECT role,body FROM $m WHERE customer=%d AND role IN ('user','agent','system') AND (session_id=%d OR %d=1) ORDER BY id DESC LIMIT 100",$s->customer,$s->id,(int)$paid),ARRAY_A);foreach($history as &$v)$v['body']=crma_decrypt($v['body']);return ['quotes'=>$quotes,'projects'=>$projects,'history'=>array_reverse($history),'test_checkout'=>crma_payment_ready()];}
-function crma_routes(){foreach(['chat_config','start','otp','verify','chat','guided','private','logout','catalogue','recommend','requirements','accept','checkout','payment_verify','payment_status'] as $route){register_rest_route('crm-agent/v1','/'.$route,['methods'=>'POST','permission_callback'=>'__return_true','callback'=>function($r)use($route){global $wpdb;if(!crma_ready()||get_option('crma_enabled','0')!=='1'||!is_ssl())return crma_error('Consultation unavailable.',503);if(strlen($r->get_body())>12000)return crma_error('Request too large.',413);try{if($route==='chat_config'){if(!crma119_ip('chat-config',600))return crma_error('Try later.',429);$res=new WP_REST_Response(crma122_chat_state(crma_cfg()));$res->header('Cache-Control','no-store, private');return $res;}if($route==='start')return crma_start($r);$s=crma_session($r);if(!$s)return crma_error('Session expired. Start again.',401);switch($route){case 'otp':return crma_request_otp($r,$s);case 'verify':return crma_verify_otp($r,$s);case 'chat':return crma_chat($r,$s);case 'guided':return crma116_guided($r,$s);case 'private':return crma_private($r,$s);case 'catalogue':return crma_catalogue();case 'recommend':return crma_recommend($r,$s);case 'requirements':return crma_requirements($r,$s);case 'accept':return crma_accept($r,$s);case 'checkout':return crma_checkout($r,$s);case 'payment_verify':return crma_payment_verify($r,$s);case 'payment_status':return crma_payment_status($r,$s);case 'logout':$wpdb->delete(crma_table('sessions'),['id'=>$s->id]);return ['ok'=>true];}return crma_error();}catch(Throwable $e){error_log('CRM Agent request failed: '.get_class($e));return crma_error('Request unavailable.',503);}}]);}}
+function crma14_resume($r,$s){
+    global $wpdb;
+    if(!crma119_ip('resume',120))return crma_error('Please try later.',429);
+    $state=crma122_chat_state(crma_cfg());
+    $rows=$wpdb->get_results($wpdb->prepare('SELECT role,body FROM '.crma_table('messages')." WHERE session_id=%d AND customer=%d AND role IN ('user','agent','system') ORDER BY id DESC LIMIT 100",$s->id,$s->customer),ARRAY_A);
+    foreach($rows as &$row)$row['body']=crma_decrypt($row['body']);unset($row);
+    $res=new WP_REST_Response(['verified'=>(bool)$s->customer,'external_ai'=>$state['external_ai']&&crma121_session_consent($s,$state['provider']),'provider'=>$state['provider'],'history'=>array_reverse($rows)]);
+    $res->header('Cache-Control','no-store, private');return $res;
+}
+function crma_routes(){foreach(['chat_config','start','otp','verify','chat','guided','resume','private','logout','catalogue','recommend','requirements','accept','checkout','payment_verify','payment_status'] as $route){register_rest_route('crm-agent/v1','/'.$route,['methods'=>'POST','permission_callback'=>'__return_true','callback'=>function($r)use($route){global $wpdb;if(!crma_ready()||get_option('crma_enabled','0')!=='1'||!is_ssl())return crma_error('Consultation unavailable.',503);if(strlen($r->get_body())>24000)return crma_error('Request too large.',413);try{if($route==='chat_config'){if(!crma119_ip('chat-config',600))return crma_error('Try later.',429);$res=new WP_REST_Response(crma122_chat_state(crma_cfg()));$res->header('Cache-Control','no-store, private');return $res;}if($route==='start')return crma_start($r);$s=crma_session($r);if(!$s)return crma_error('Session expired. Start again.',401);switch($route){case 'resume':return crma14_resume($r,$s);case 'otp':return crma_request_otp($r,$s);case 'verify':return crma_verify_otp($r,$s);case 'chat':return crma_chat($r,$s);case 'guided':return crma116_guided($r,$s);case 'private':return crma_private($r,$s);case 'catalogue':return crma_catalogue();case 'recommend':return crma_recommend($r,$s);case 'requirements':return crma_requirements($r,$s);case 'accept':return crma_accept($r,$s);case 'checkout':return crma_checkout($r,$s);case 'payment_verify':return crma_payment_verify($r,$s);case 'payment_status':return crma_payment_status($r,$s);case 'logout':$wpdb->delete(crma_table('sessions'),['id'=>$s->id]);return ['ok'=>true];}return crma_error();}catch(Throwable $e){error_log('CRM Agent request failed: '.get_class($e));return crma_error('Request unavailable.',503);}}]);}}
 add_filter('rest_post_dispatch',function($response,$server,$request){if(strpos($request->get_route(),'/crm-agent/v1/')===0){$response->header('Cache-Control','private, no-store, max-age=0');$response->header('Pragma','no-cache');$response->header('X-Content-Type-Options','nosniff');}return $response;},10,3);
 
 function crma_catalogue(){global $wpdb;return ['services'=>$wpdb->get_results('SELECT id,title,description,price FROM '.crma_table('services').' ORDER BY id LIMIT 100',ARRAY_A)];}

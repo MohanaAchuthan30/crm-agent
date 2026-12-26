@@ -6,8 +6,9 @@ const inner=front.slice(front.indexOf('<div class="crma-panel"'),front.indexOf('
  .replace(/<\?php echo in_array[\s\S]*?\?>/,'')
  .replace(/<\?php echo esc_html\(\$appearance\['assistant_name'\][\s\S]*?\?>/g,'CRM Agent')
  .replace(/<\?php echo esc_html\(\$appearance\['subtitle'\][\s\S]*?\?>/,'Business consultation')
- .replace(/<\?php echo esc_attr\(\$appearance\['placeholder'\][\s\S]*?\?>/,'Ask about our services…')
+ .replace(/<\?php echo esc_attr\(\$appearance\['placeholder'\][\s\S]*?\?>/,'Type a message…')
  .replace(/<\?php echo esc_html\(\$appearance\['send_label'\][\s\S]*?\?>/,'Send')
+ .replace(/<\?php esc_html_e\("([^"]+)","crm-agent"\); \?>/g,'$1')
  .replace(/<\?php echo esc_url\(get_privacy_policy_url[\s\S]*?\?>/,'/privacy');
 assert(!inner.includes('<?php'),'fixture must be fully rendered');
 let count=0;function pass(msg){console.log('PASS '+msg);count++;}
@@ -25,7 +26,7 @@ let count=0;function pass(msg){console.log('PASS '+msg);count++;}
    if(path==='chat_config')data={provider:'gemini',external_ai:true,policy:'storage-ai-gemini-v3',version:'1.2.11',privacy_url:'/privacy'};
    else if(path==='start'){assert.equal(body.notice_action,'continue-v1');assert.equal(body.external_ai,true);data={token:'synthetic',external_ai:true};}
    else if(path==='chat'){if(body.message==='fail')data={answer:null,route:'provider_error'};else data={answer:'Synthetic provider response — '+body.message,route:'ai',next_action:body.message==='Show existing quote'?'recover':null};}
-   else if(path==='guided'){data={answer:{recover:'Email verification required to view private records.',enquiry:'Business name',business:'Business description',detail:'Approximate budget (INR)',budget:'Select services',auth_enquiry:'Email verification required to save enquiry.'}[body.kind]};}
+   else if(path==='guided'){data={route:'ai',answer:{recover:'Email verification required to view private records.',enquiry:'Business name',business:'Business description',detail:'Approximate budget (INR)',budget:'Select services',auth_enquiry:'Email verification required to save enquiry.'}[body.kind]};}
    else if(path==='otp'){assert.equal(body.email,'test@example.test');data={message:'If delivery is available, a verification code will arrive by email.'};}
    else if(path==='verify'){if(body.code!=='12345678'){status=400;data={message:'Invalid verification code.'};}else {verified=true;data={token:'rotated',verified:true};}}
    else if(path==='private'){assert(verified);assert.equal(route.request().headers()['x-crma-session'],'rotated');data={quotes:[{id:1,amount:120000,scope:'Poster',status:'approved_unpaid'}],projects:[{id:3,title:'Cedar poster project',status:'Design review',quote_id:1,scope:'Approved poster scope'}],history:[],test_checkout:false};}

@@ -1,5 +1,6 @@
 <?php
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
+function __($text,$domain=''){return $text;}
 define('ABSPATH',__DIR__);define('ARRAY_A','ARRAY_A');
 function add_action(...$a){} function add_filter(...$a){} function get_option($k,$d=false){global $options;return $options[$k]??$d;}
 function sanitize_text_field($v){return trim(strip_tags($v));}function sanitize_textarea_field($v){return trim(strip_tags($v));}function sanitize_file_name($v){return preg_replace('/[^a-zA-Z0-9._-]/','_',$v);}function absint($x){return abs((int)$x);}function wp_json_encode($v){return json_encode($v);}function wp_parse_url($v){return parse_url($v);}function current_user_can($v){return false;}
@@ -36,4 +37,12 @@ $p=(object)['order_id'=>'order_abc123','amount'=>500000,'receipt'=>'receipt1'];$
 ck(crma_csv_rows("title,description,price_inr\nPackaging,Design,5000\n",['title','description','price_inr'])[0]['price_inr']==='5000','approved CSV columns');ck(crma_csv_rows("wrong,header\nx,y\n",['title','description','price_inr'])===null,'reject wrong CSV headers');
 // Real crypto primitive regression, independent of WordPress DB.
 $encrypted=crma_encrypt('private test message');ck(crma_decrypt($encrypted)==='private test message','private data encryption round-trip');$raw=base64_decode($encrypted);$raw[30]=chr(ord($raw[30])^1);ck(crma_decrypt(base64_encode($raw))==='','tampered ciphertext rejected');
+$expanded=crma116_archive_rows(fixture('expanded-formats.zip'),'other');
+ck(count($expanded)===4,'expanded types and nested metadata skipped');
+if(class_exists('DOMDocument')){
+ck(strpos($expanded[0]['payload']['text'],'Synthetic presentation service')!==false,'PowerPoint text extracted');
+ck(strpos($expanded[1]['payload']['text'],'Synthetic open document')!==false,'OpenDocument text extracted');
+ck(strpos($expanded[2]['payload']['text'],'Synthetic open sheet')!==false,'OpenDocument spreadsheet extracted');
+}
+ck(strpos($expanded[3]['payload']['text'],'Packaging')!==false,'Tab separated data extracted');
 echo "$n checks passed\n";

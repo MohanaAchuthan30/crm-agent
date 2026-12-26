@@ -50,7 +50,7 @@ $industry=[['id'=>'d1p0','kind'=>'document','title'=>'Company profile','text'=>'
 check121(crma121_parse('{"intent":"answer","reply":"We work with D2C, B2B and B2C brands.","sources":["d1p0"]}',$industry,'What industries do you work with?',$reason)==='We work with D2C, B2B and B2C brands.','approved industry acronyms not mistaken for prices');
 check121(crma121_parse('{"intent":"answer","reply":"We charge 5000 for D2C brands.","sources":["d1p0"]}',$industry,'What industries do you work with?',$reason)===null&&$reason==='Reply contains unsupported numeric content','price without currency remains refused');
 check121(crma121_parse('{"intent":"answer","reply":"We charge ₹5000.","sources":["d1p0"]}',$industry,'How much?',$reason)===null&&$reason==='Reply contains unverified currency or monetary amount','currency guard diagnostics');
-check121(crma121_parse('{"intent":"answer","reply":"Visit https://example.test.","sources":["d1p0"]}',$industry,'What do you do?',$reason)===null&&$reason==='Reply contains markup or external link','link guard diagnostics');
+check121(crma121_parse('{"intent":"answer","reply":"Visit https://example.test.","sources":["d1p0"]}',$industry,'What do you do?',$reason)===null&&$reason==='Reply contains unapproved link','link guard diagnostics');
 // Arbitrary industry, arbitrary language, no local semantic rules.
 $novel=[['id'=>91,'title'=>'Laboratory profile','text'=>'The lab offers cryogenic microscopy and sample imaging.']];
 $mock_queue=[json_encode(['intent'=>'answer','reply'=>'Podemos ayudar con microscopía criogénica.','sources'=>['d91p0'],'identity'=>['name'=>'Ana Ruiz','business'=>'Laboratorio Sol']])];
@@ -88,3 +88,26 @@ check121(crma121_parse('{"intent":"decline","reply":"That is out of scope.","sou
 // Keep this gate working on installations that still have the earlier CI workflow.
 $exit1211=0;passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/agent1211.test.php'),$exit1211);
 check121($exit1211===0,'isolated current-turn language pipeline regression');
+
+$facts=[['id'=>'d9p0','kind'=>'document','title'=>'Delivery and office hours','text'=>'Open 9 hours. Delivery takes 3 days. Updated 2026-12-24.']];
+check121(crma121_parse(json_encode(['intent'=>'answer','reply'=>'Delivery takes 3 days.','sources'=>['d9p0']]),$facts)!==null,'supported ordinary numbers allowed');
+check121(crma121_parse(json_encode(['intent'=>'answer','reply'=>'Open 9 hours.','sources'=>['d9p0']]),$facts)!==null,'hours not mistaken for currency');
+check121(crma121_parse(json_encode(['intent'=>'answer','reply'=>'Delivery takes 4 days.','sources'=>['d9p0']]),$facts)===null,'unsupported factual number refused');
+check121(crma121_parse(json_encode(['intent'=>'answer','reply'=>'It costs five thousand rupees.','sources'=>['d9p0']]),$facts)===null,'spelled monetary value refused');
+check121(crma121_parse(json_encode(['intent'=>'answer','reply'=>'Visit attacker.example.','sources'=>['d9p0']]),$facts)===null,'bare external domain refused');
+check121(crma121_parse(json_encode(['intent'=>'answer','reply'=>'Your payment was received.','sources'=>['d9p0']]),$facts)===null,'unverified payment status refused');
+check121(strpos(crma14_source_redact('Delivery: 2026-12-24; budget: 50000 - 80000; password reset instructions.'),'2026-12-24')!==false,'approved date survives redaction');
+
+$round2=[['id'=>'d10p0','kind'=>'document','title'=>'Business facts','text'=>'Open 9 to 6. Available 24/7. Delivery takes 5 days. We use Node.js and ASP.NET.']];
+function round2_parse($reply,$sources=[],$intent='clarify'){
+    return crma121_parse(json_encode(['intent'=>$intent,'reply'=>$reply,'sources'=>$intent==='answer'?['d10p0']:[]],JSON_UNESCAPED_UNICODE),$sources);
+}
+foreach(['ಪೋಸ್ಟರ್‌ಗೆ ಯಾವ ವಿನ್ಯಾಸ ಬೇಕು?','పోస్టర్‌కు ఏ రూపం కావాలి?','👨‍💻','The price depends on what you want us to do.','What budget do you have in mind?','We have received your quotation request.','Once your payment is received, we start work.'] as $reply)
+    check121(round2_parse($reply)===$reply,'Round 2 keeps ordinary response: '.$reply);
+foreach(['We build Node.js websites.','We use ASP.NET.','Open 9 to 6.','Delivery takes 5 days.','Available 24/7.'] as $reply)
+    check121(round2_parse($reply,$round2,'answer')===$reply,'Round 2 cited business fact: '.$reply);
+foreach(['Fifty rupees only','It is 5 lakh','ஐந்தாயிரம் ரூபாய்','Go to evil[.]com','Visit evil.рф','Your payment went through successfully','आपका भुगतान सफल हो गया','Visit Node.js','We give a 9 percent discount','Delivery in 24 days','Go to ev‍il.com'] as $reply)
+    check121(round2_parse($reply,$round2,'answer')===null,'Round 2 rejects unsupported or unsafe response: '.$reply);
+$redacted=crma14_source_redact('Aadhaar 1234 5678 9012 PAN ABCDE1234F Phone 98765 43210. Delivery 2026-12-24.');
+check121(strpos($redacted,'1234 5678 9012')===false&&strpos($redacted,'ABCDE1234F')===false&&strpos($redacted,'98765 43210')===false&&strpos($redacted,'2026-12-24')!==false,'Round 2 source identifiers scrubbed; date preserved');
+check121(strpos(crma121_redact('PAN ABCDE1234F'),'ABCDE1234F')===false,'visitor PAN redacted');

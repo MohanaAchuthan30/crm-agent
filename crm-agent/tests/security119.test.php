@@ -53,7 +53,7 @@ for($x=0;$x<3;$x++)ck(crma119_otp_allowed('request',$attacker,$h),'attacker requ
 ck(!crma119_otp_allowed('request',$attacker,$h),'attacker request capped');
 ck(crma119_otp_allowed('request',$victim,$h),'victim request not blocked by attacker session');
 for($x=0;$x<35;$x++)ck(crma119_ip('start',120),'shared IP visitor '.$x);
-ck(crma119_captcha_ok(null),'CAPTCHA optional by default');
+ck(!crma119_captcha_ok(null),'OTP CAPTCHA required by default');
 $options['crma119_captcha']=['enabled'=>true,'sitekey'=>'public'];$options['crma119_captcha_secret']='synthetic-secret';
 ck(!crma119_captcha_ok(null),'missing configured CAPTCHA rejected');
 $answers=['success'=>true,'action'=>'crma_otp','hostname'=>'example.test'];
@@ -63,7 +63,25 @@ $answers['hostname']='unrelated.test';ck(!crma119_captcha_ok('wrong-host-token')
 $answers['hostname']='example.test';$answers['action']='other';ck(!crma119_captcha_ok('wrong-action-token'),'wrong action refused');
 $answers['action']='crma_otp';$answers['success']=false;ck(!crma119_captcha_ok('provider-denied'),'provider denial fails closed');
 ck(count($network)===4,'only distinct valid-format tokens contact provider');
+$buckets=[];$ip='203.0.113.20';for($i=0;$i<12;$i++)ck(crma14_ai_allowed((object)['id'=>$i+1]),'individual AI allocation');
+ck(!crma14_ai_allowed((object)['id'=>99]),'one IP cannot spend all site budget');ck($buckets['qa-ai-site']===12,'rejected individual never consumes shared budget');
+$ip='203.0.113.21';ck(crma14_ai_allowed((object)['id'=>100]),'other IP still has capacity');
+$buckets=[];for($i=0;$i<3;$i++){$ip='203.0.113.'.($i+1);ck(crma14_mail_allowed($h),'recipient allocation');}
+$ip='203.0.113.9';ck(!crma14_mail_allowed($h),'distributed requests to same recipient capped');
+$buckets=[];$ip='203.0.113.30';for($i=0;$i<12;$i++)ck(crma14_mail_allowed(crma_hash('recipient'.$i)),'individual email allocation');
+ck(!crma14_mail_allowed(crma_hash('extra')),'one IP cannot email arbitrary recipients unbounded');
+$buckets=[];$options['crma14_security_limits']=['ai_hour'=>40,'ai_ip'=>10,'mail_day'=>25];
+for($i=0;$i<32;$i++){$ip='203.0.113.'.($i+1);ck(crma14_ai_allowed((object)['id'=>$i+1]),'distributed site allocation');}
+$ip='203.0.113.99';ck(!crma14_ai_allowed((object)['id'=>99])&&!empty($options['crma14_budget_alert']),'anonymous budget and owner alert enforced');
+for($i=0;$i<8;$i++){$ip='203.0.113.'.($i+100);ck(crma14_ai_allowed((object)['id'=>$i+100,'customer'=>$i+100]),'verified reserve remains available');}
+$ip='203.0.113.150';ck(!crma14_ai_allowed((object)['id'=>150,'customer'=>150]),'total budget enforced');
+$buckets=[];for($i=0;$i<25;$i++){$ip='203.0.113.'.($i+1);ck(crma14_mail_allowed(crma_hash('mail'.$i)),'site email allocation');}
+$ip='203.0.113.99';ck(!crma14_mail_allowed(crma_hash('mail-over')),'site daily mail budget enforced');
+$buckets=[];for($i=0;$i<8;$i++)ck(!crma14_start_required(),'normal session start');
+ck(crma14_start_required(),'burst requires challenge');
 ck(crma119_cleanup(),'cleanup completes');
-ck(count($wpdb->deletes)===3,'cleanup touches only three transient tables');
+ck(count($wpdb->deletes)===3,'upgrade preserves conversation data without explicit opt-in');
+$options['crma14_security_limits']['retention_enabled']=true;$wpdb->deletes=[];ck(crma119_cleanup(),'explicit retention cleanup succeeds');
+ck(count($wpdb->deletes)===6,'opted-in cleanup includes retention tables');
 ck(!empty($options['crma119_cleanup_last']['ok']),'cleanup records status');
 echo "$n checks passed\n";

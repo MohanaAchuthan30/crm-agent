@@ -12,13 +12,14 @@ foreach (['customers','sessions','messages','quotes','payments','projects','otp'
     if ((int) $wpdb->get_var('SELECT COUNT(*) FROM '.crma_table($table)) !== 0) WP_CLI::error('Use an empty, disposable CRM installation.');
 }
 if (get_option('crma119_captcha_secret') || get_option('crma_smtp_secret') || get_option('crma_rzp_id')) WP_CLI::error('Do not use real credentials.');
-$n=0;
+global $n;$n=0;
 function crma119_test_assert($condition,$label) {
     global $n;
     if (!$condition) throw new RuntimeException($label);
     $n++; WP_CLI::log('PASS '.$label);
 }
 function crma119_test_rest($route,$body=[],$token='') {
+    if($route==='otp'&&!isset($body['captcha_token']))$body['captcha_token']=bin2hex(random_bytes(16));
     $r=new WP_REST_Request('POST','/crm-agent/v1/'.$route);
     $r->set_header('Content-Type','application/json');
     if ($token!=='') $r->set_header('X-CRMA-Session',$token);
@@ -34,6 +35,10 @@ $old = get_option('crma_enabled','0');
 $old_checkout = get_option('crma_test_checkout','0');
 $old_proxy = get_option('crma119_trusted_proxies',[]);
 $old_captcha = get_option('crma119_captcha',[]);
+$old_secret=get_option('crma119_captcha_secret','');
+$old_limits=get_option('crma14_security_limits',[]);
+$captcha_mock=function($pre,$args,$url){if($url!=='https://challenges.cloudflare.com/turnstile/v0/siteverify')return $pre;return ['response'=>['code'=>200],'body'=>wp_json_encode(['success'=>true,'action'=>'crma_otp','hostname'=>wp_parse_url(home_url('/'),PHP_URL_HOST)])];};
+add_filter('pre_http_request',$captcha_mock,10,3);
 $old_https = $_SERVER['HTTPS']??null;
 $old_ip = $_SERVER['REMOTE_ADDR']??null;
 $codes=[];
@@ -46,7 +51,9 @@ try {
     $_SERVER['HTTPS']='on';
     $_SERVER['REMOTE_ADDR']='203.0.113.20';
     update_option('crma119_trusted_proxies',[],false);
-    update_option('crma119_captcha',['enabled'=>false],false);
+    update_option('crma119_captcha',['enabled'=>true,'sitekey'=>'synthetic'],false);
+    update_option('crma119_captcha_secret',crma_encrypt('synthetic-secret'),false);
+    update_option('crma14_security_limits',['ai_hour'=>400,'ai_ip'=>100],false);
     update_option('crma_enabled','1',false);
     update_option('crma_test_checkout','0',false);
     $tokens=[];
@@ -65,6 +72,11 @@ try {
     crma119_test_assert(crma1212_edit_document($doc_id,hash('sha256',$body),'Poster design updated','Approved poster artwork for Instagram campaigns. UPDATED-SYNTHETIC-REFERENCE','business',true),'edit and approve atomically');
     crma119_test_assert(!crma1212_edit_document($doc_id,hash('sha256',$body),'Stale title','Stale text','other',true),'stale edit rejected');
     $updated=crma121_approved_documents();
+    $timing=[];$fast=crma1214_documents($timing);
+    crma119_test_assert(count($fast)===count($updated)&&strpos($fast[0]['text'],'UPDATED-SYNTHETIC-REFERENCE')!==false,'fast retrieval verifies current revision');
+    $timing=[];$cached=crma1214_documents($timing);
+    crma119_test_assert($fast===$cached&&$timing['cache_hits']===count($cached),'encrypted approved document cache hit');
+
     crma119_test_assert(count($updated)===1&&strpos($updated[0]['text'],'UPDATED-SYNTHETIC-REFERENCE')!==false,'new approved text read from DB');
     // Real DB Drive snapshot creation and refresh, no live credentials or remote writes.
     $drive=['format'=>'crma-document-v1','source'=>'google_drive','source_id'=>'SyntheticDrive1234','resource_key'=>'0-Synthetic','modified'=>'2026-12-01T00:00:00Z','name'=>'guide.txt','extension'=>'txt','original'=>base64_encode('Original Drive guide'),'text'=>'Original Drive guide','category'=>'business'];
@@ -75,6 +87,7 @@ try {
     crma119_test_assert(crma1212_store_drive($drive,$drive_id,hash('sha256',$drive_body))&&count(crma121_approved_documents())===2,'unchanged Drive refresh retains approval');
     $drive['modified']='2026-12-02T00:00:00Z';$drive['text']='New Drive guide';$drive['original']=base64_encode($drive['text']);
     crma119_test_assert(crma1212_store_drive($drive,$drive_id,hash('sha256',$drive_body))&&count(crma121_approved_documents())===1,'changed Drive refresh updates same row and revokes old approval');
+    $timing=[];$fast=crma1214_documents($timing);crma119_test_assert(count($fast)===1&&$fast[0]['id']===$doc_id,'revoked Drive revision excluded from fast retrieval');
     $new_body=$wpdb->get_var($wpdb->prepare('SELECT body FROM '.crma_table('documents').' WHERE id=%d',$drive_id));
     crma119_test_assert(crma_doc_decode(crma_decrypt($new_body))['text']==='New Drive guide','Drive refresh stores new text');
     // Mock the official Drive transport, including link resource-key header.
@@ -106,12 +119,42 @@ try {
     crma119_test_assert(crma_doc_decode(crma_decrypt($public_body))['text']==='KEYLESS-DRIVE-SYNTHETIC','public link saved in knowledge database');
     crma119_test_assert(crma1213_public_host('https://docs.google.com/document/d/PublicDocs123456/export?format=txt'),'canonical Google export allowed');
     crma119_test_assert(crma1212_refresh_drive($public_id,hash('sha256',$public_body)),'public link refresh without API key');
+    // Scheduled subscription uses the same keyless public transport and leaves new revisions private.
+    crma119_test_assert(crma14_sync_save('https://docs.google.com/document/d/PublicDocs123456/edit',true,'business'),'owner authorizes background sync');
+    crma119_test_assert(wp_next_scheduled('crma14_drive_tick')!==false,'WP-Cron subscription scheduled');
+    crma119_test_assert(crma14_drive_sync_step(),'background unchanged file step');
+    $state=crma14_sync_read('crma14_sync_state');crma119_test_assert($state['phase']==='done'&&$state['unchanged']===1&&$state['imported']===0,'unchanged file not duplicated');
     remove_filter('pre_http_request',$public_http,10);
+    crma119_test_assert(crma121_doc_approval($public_id,hash('sha256',$public_body),true),'public reference approved before changed background revision');
+    $changed_http=function($pre,$args,$url){
+        if(strpos($url,'https://docs.google.com/document/d/PublicDocs123456/export?format=txt')!==0)return $pre;
+        return ['headers'=>['content-type'=>'text/plain','content-disposition'=>'attachment; filename="public-guide.txt"'],'body'=>'UPDATED-KEYLESS-DRIVE-SYNTHETIC','response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
+    };
+    add_filter('pre_http_request',$changed_http,10,3);
+    $state['finished']=time()-86401;crma14_sync_write('crma14_sync_state',$state);
+    crma119_test_assert(crma14_drive_sync_step(),'changed public source creates private snapshot');
+    $state=crma14_sync_read('crma14_sync_state');crma119_test_assert($state['imported']===1&&!isset(get_option('crma121_approved_docs',[])[$public_id]),'background sync revokes stale approval without approving replacement');
+    remove_filter('pre_http_request',$changed_http,10);
+    crma119_test_assert(crma14_sync_save('',false,'other')&&!wp_next_scheduled('crma14_drive_tick'),'disable removes subscription and scheduled event');
 
     wp_set_current_user(0);
     $wpdb->insert(crma_table('documents'),['title'=>'Poster design private','body'=>crma_encrypt(wp_json_encode(['format'=>'crma-document-v1','text'=>'PRIVATE-SYNTHETIC-MARKER'])),'created'=>time()]);
     crma119_test_assert(crma118_save_profile('gemini','test-model','','synthetic-test-key'),'synthetic Gemini profile saved');
     crma119_test_assert(crma118_activate('gemini',true),'synthetic Gemini activation');
+    wp_set_current_user($admin[0]->ID);
+    crma119_test_assert(crma14_embedding_save(true),'owner enables embeddings with current Gemini key');
+    $embedding_http=function($pre,$args,$url){
+        if(strpos($url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents')!==0)return $pre;
+        $payload=json_decode($args['body'],true);$vectors=[];foreach($payload['requests'] as $r){$text=$r['content']['parts'][0]['text'];crma119_test_assert(strpos($text,'PRIVATE-SYNTHETIC-MARKER')===false&&strpos($text,'UPDATED-KEYLESS-DRIVE-SYNTHETIC')===false,'index excludes private documents');$v=array_fill(0,768,0.0);$v[0]=1.0;$vectors[]=['values'=>$v];}
+        return ['headers'=>[],'body'=>wp_json_encode(['embeddings'=>$vectors]),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
+    };
+    add_filter('pre_http_request',$embedding_http,10,3);
+    crma119_test_assert(crma14_index_step(),'synthetic embedding index builds');
+    $cfg=crma_cfg();$cfg['provider']=crma_active_provider($cfg);
+    crma119_test_assert(crma14_index_ready($cfg,crma14_all_sources())!==null,'approved current index ready');
+    remove_filter('pre_http_request',$embedding_http,10);
+    crma119_test_assert(crma14_embedding_save(false)&&!get_option('crma14_embedding_index'),'disable deletes cached embeddings');
+    wp_set_current_user(0);
     $model_calls=0;
     $fake_model=function($pre,$args,$url)use(&$model_calls,$doc_id){
         if(strpos($url,'https://generativelanguage.googleapis.com/')!==0)return $pre;
@@ -120,7 +163,10 @@ try {
         $input=$payload['contents'][0]['parts'][0]['text']??'';
         $data=json_decode($input,true);
         crma119_test_assert(strpos($input,'PRIVATE-SYNTHETIC-MARKER')===false,'unapproved document excluded from provider payload');
-        if(isset($data['candidate_reply'])){
+        if(isset($data['instruction'])){
+            crma119_test_assert(!isset($data['approved_sources'])&&!isset($data['records']),'guided prompt sends no private records or documents');
+            $response=wp_json_encode(['intent'=>'clarify','reply'=>'உங்கள் வணிகத்தின் பெயர் என்ன?','sources'=>[]]);
+        }elseif(isset($data['candidate_reply'])){
             crma119_test_assert(!isset($data['history'])&&!isset($data['approved_sources']),'review isolated from history and documents');
             $response=wp_json_encode(['language_matches'=>true,'meaning_preserved'=>true]);
         }elseif(isset($data['semantic_draft'])){
@@ -128,7 +174,7 @@ try {
             $response=wp_json_encode(['language'=>'English','reply'=>$data['semantic_draft'],'meaning_preserved'=>true]);
         }elseif(isset($data['approved_sources'])){
             crma119_test_assert(strpos($input,'Approved poster artwork')!==false&&strpos($input,'UPDATED-SYNTHETIC-REFERENCE')!==false&&strpos($input,'New Drive guide')===false,'updated approved document reached provider payload; unapproved refreshed Drive excluded');
-            $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry']);
+            $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry','language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
         }else{
             crma119_test_assert(array_keys($data)===['message'],'language detector received current message alone');
             $response=wp_json_encode(['language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
@@ -146,16 +192,29 @@ try {
         [$status,$reply]=crma119_test_rest('chat',['message'=>'Good morning, I need poster designs','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$reply['engine']==='gemini'&&$reply['route']==='ai'&&$reply['answer']==='We create poster artwork for Instagram campaigns. What format would you prefer?','actual chat route returns provider reply without document dump');
         $evidence=get_option('crma1212_last_evidence',[]);crma119_test_assert(($evidence['source_ids']??[])===['d'.$doc_id.'p0'],'admin evidence records cited document passage');
-        crma119_test_assert($model_calls===4,'four isolated, budgeted provider calls');
+        crma119_test_assert($model_calls===1,'single grounded provider request on small corpus');
         crma119_test_assert(($reply['next_action']??null)==='enquiry','model suggested contextual action returned');
         crma119_test_assert((int)$wpdb->get_var("SELECT COUNT(*) FROM ".crma_table('events')." WHERE name='notice_continued'")===1,'notice continuation recorded');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'gemini'],$tokens[2]);
-        crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$reply['answer']===null&&$model_calls===4,'old session cannot silently send to external provider');
+        crma119_test_assert($status===200&&$reply['route']==='consent_required'&&$reply['engine']==='native'&&$reply['answer']===null&&$model_calls===1,'old session cannot silently send to external provider');
         [$status,$reply]=crma119_test_rest('chat',['message'=>'poster designs','external_ai'=>true,'external_provider'=>'openai'],$new['token']);
-        crma119_test_assert($status===200&&$reply['route']==='provider_changed'&&$reply['answer']===null&&$model_calls===4,'stale provider cannot route externally');
+        crma119_test_assert($status===200&&$reply['route']==='provider_changed'&&$reply['answer']===null&&$model_calls===1,'stale provider cannot route externally');
         crma119_test_assert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.crma_table('messages'))===4,'one AI reply and three user messages persisted without fabricated replies');
         [$status,$intro]=crma119_test_rest('chat',['message'=>'My name is Mira Rao, my business is Cedar Studio.','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$intro['route']==='ai','AI introduction persisted');
+        [$status,$guide]=crma119_test_rest('guided',['kind'=>'enquiry','message'=>''],$new['token']);
+        crma119_test_assert($status===200&&$guide['route']==='ai'&&$guide['answer']==='உங்கள் வணிகத்தின் பெயர் என்ன?','guided prompt is actual provider text');
+        [$status]=crma119_test_rest('guided',['kind'=>'enquiry','message'=>''],$tokens[2]);
+        crma119_test_assert($status===409,'old session cannot send guided prompt without consent');
+        $saved_captcha=get_option('crma119_captcha',[]);
+        update_option('crma119_captcha',['enabled'=>false],false);
+        try{
+            for($i=0;$i<12;$i++){
+                [$status,$session]=crma119_test_rest('start',['notice_action'=>'continue-v1','external_ai'=>true,'external_provider'=>'gemini','external_policy'=>$live['policy']]);
+                crma119_test_assert($status===200&&!empty($session['token']),'unconfigured CAPTCHA does not block normal chat start '.$i);
+            }
+        }finally{update_option('crma119_captcha',$saved_captcha,false);}
+
     }finally{
         remove_filter('pre_http_request',$fake_model,10);
         crma118_save_profile('gemini','','','',true);
@@ -209,6 +268,8 @@ try {
         crma119_test_assert(!crma1210_create_project($quote,'Duplicate','Status'),'duplicate quote project refused');
         crma119_test_assert(!crma1210_create_project(999999999,'Invalid quote','Status'),'nonexistent quote refused');
     }finally{wp_set_current_user($old_user);}
+    [$status,$resume]=crma119_test_rest('resume',[],$verified);crma119_test_assert($status===200&&$resume['verified']===true,'verified session resumes');
+    [$status]=crma119_test_rest('resume',[],str_repeat('a',64));crma119_test_assert($status===401,'unknown session cannot resume');
     [$status,$records]=crma119_test_rest('private',[],$verified);
     crma119_test_assert($status===200&&count($records['projects'])===1&&$records['projects'][0]['title']==='Synthetic private project'&&$records['projects'][0]['scope']==='Synthetic private project scope'&&$records['projects'][0]['status']==='Design review','verified owner sees project title, status and scope before payment');
     crma119_test_assert($records['quotes'][0]['status']==='approved_unpaid','manual project does not mark payment as received');
@@ -238,6 +299,9 @@ try {
     WP_CLI::success($n.' staging checks passed.');
 } finally {
     remove_filter('pre_wp_mail',$mail,10);
+    remove_filter('pre_http_request',$captcha_mock,10);
+    update_option('crma119_captcha_secret',$old_secret,false);
+    update_option('crma14_security_limits',$old_limits,false);
     update_option('crma_enabled',$old,false);
     update_option('crma_test_checkout',$old_checkout,false);
     update_option('crma119_trusted_proxies',$old_proxy,false);

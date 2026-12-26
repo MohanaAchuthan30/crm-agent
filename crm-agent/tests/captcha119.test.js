@@ -2,11 +2,11 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../assets/front.js','utf8');
 const helper=source.slice(source.indexOf('let captchaScript;'),source.indexOf('function init(root)'));
-const render=source.slice(source.indexOf('function prepareCaptcha(){'),source.indexOf('function auth('));
+const render=source.slice(source.indexOf('function prepareCaptcha('),source.indexOf('function auth('));
 let scripts=[],renders=[],resets=[],n=0;
 const context={window:{},root:{dataset:{captchaSitekey:''}},document:{createElement(){return {remove(){}}},head:{append(s){scripts.push(s);}}},setTimeout(){return 1;},clearTimeout(){},status(){},$:()=>({})};
 vm.createContext(context);
-vm.runInContext('let captchaWidget=null,captchaToken="",captchaLoading=null;'+helper+render+';globalThis.test={prepareCaptcha,resetCaptcha,token:()=>captchaToken}',context);
+vm.runInContext('let captchaWidget=null,captchaToken="",captchaLoading=null,captchaAction="crma_otp";'+helper+render+';globalThis.test={prepareCaptcha,resetCaptcha,token:()=>captchaToken}',context);
 function check(v,label){assert.ok(v,label);console.log('PASS '+label);n++;}
 (async()=>{
  await context.test.prepareCaptcha();check(scripts.length===0,'disabled CAPTCHA never loads external script');
