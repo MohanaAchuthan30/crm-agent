@@ -73,6 +73,7 @@ jobs:
           php crm-agent/tests/updater120.test.php
           php crm-agent/tests/agent121.test.php
           php crm-agent/tests/agent1214.test.php
+          php crm-agent/tests/dashboard1215.test.php /tmp/crma-dashboard-fixture.html
           node crm-agent/tests/admin118.test.js
           node crm-agent/tests/captcha119.test.js
           php crm-agent/tests/agent122.test.php
@@ -83,6 +84,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
           node crm-agent/tests/widget129.test.js
+          CRMA_DASHBOARD_FIXTURE=/tmp/crma-dashboard-fixture.html node crm-agent/tests/dashboard1215.test.js
       - name: Run disposable WordPress database regression
         env:
           TAG: ${{ steps.version.outputs.tag }}
