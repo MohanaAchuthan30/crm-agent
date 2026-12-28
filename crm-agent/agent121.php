@@ -109,6 +109,13 @@ function crma121_history($s){
     $out=[];foreach(array_reverse((array)$rows) as $row){$m=crma_decrypt($row['body']);if(is_string($m))$out[]=['role'=>$row['role']==='agent'?'assistant':'user','text'=>crma121_clip(crma121_redact($m),1000)];}return $out;
 }
 // Language-independent passage packaging with overlapping, boundary-aware chunks; ranking is separate.
+// Parse only explicit, owner-reviewed price rows, never infer an amount from prose.
+function crma1215_price_row($line){
+    if(!is_string($line)||strlen($line)>600||!preg_match('/^PRICE\s*\|\s*([^|\r\n]{1,160})\s*\|\s*((?:(?:Starting from|From|Up to) )?INR (?:[0-9]{1,10}|[0-9]{1,3}(?:,[0-9]{2,3})+)(?:\.[0-9]{1,2})?(?: [^|\r\n]{1,100})?)\s*\|\s*([^|\r\n]{1,240})$/iuD',trim($line),$m))return null;
+    $title=trim($m[1]);$rate=trim($m[2]);$note=trim($m[3]);
+    if($title===''||$note===''||preg_match('~[<>\[\]]|https?://~iu',$line)||!crma14_links_safe($line,[])||!crma14_payment_claim_safe($line))return null;
+    return ['title'=>$title,'rate'=>$rate,'note'=>$note,'text'=>trim($line)];
+}
 function crma121_sources($message,$history,$rows,$services,$docs){
     $out=[];
     $add=function($id,$kind,$title,$text,$price=null)use(&$out){
@@ -122,7 +129,14 @@ function crma121_sources($message,$history,$rows,$services,$docs){
     foreach((array)$services as $r)$add('s'.(int)$r['id'],'service',$r['title'],$r['description'],$r['price']);
     foreach($docs as $d){
         $text=crma14_source_redact($d['text']);
-        for($i=0,$part=0,$len=strlen($text);$i<$len;$part++){
+        $part=0;$plain=[];
+        foreach(preg_split('/\r\n|\r|\n/',$text) as $line){
+            $price=crma1215_price_row($line);
+            if(!$price){$plain[]=$line;continue;}
+            $out[]=['id'=>'d'.$d['id'].'p'.$part++,'kind'=>'reference_price','title'=>$price['title'],'text'=>$price['text'],'rate'=>$price['rate'],'note'=>$price['note']];
+        }
+        $text=implode("\n",$plain);
+        for($i=0,$len=strlen($text);$i<$len;$part++){
             $chunk=substr($text,$i,1800);$step=1400;
             // Prefer a paragraph, list or table-row boundary close to the end.
             if($i+1800<$len){$break=strrpos($chunk,"\n");if($break!==false&&$break>=1200){$chunk=substr($chunk,0,$break+1);$step=max(800,$break+1-400);}}
@@ -286,6 +300,15 @@ function crma1211_profile($raw,$current){
     // A romanized utterance must not be converted to a native script unless
     // the visitor explicitly requests another script. No language dictionaries.
     if(!$p['explicit']&&preg_match('/\p{L}/u',$current)&&!preg_match('/(?=\p{L})\P{Latin}/u',$current)&&$script!=='Latin')return null;
+    // If the current turn contains substantive native-script letters, a Latin-only
+    // profile cannot override them. Unicode script properties, not language dictionaries.
+    if(!$p['explicit']&&preg_match_all('/(?=\p{L})\P{Latin}/u',$current,$native)>=2){
+        if($script==='Latin')return null;
+        if($script!=='Mixed'){
+            $matching=0;foreach($native[0] as $letter)if(preg_match('/\p{'.$script.'}/u',$letter))$matching++;
+            if($matching<count($native[0])/2)return null;
+        }
+    }
     return ['language'=>$p['language'],'script'=>$script,'explicit'=>$p['explicit'],'target_is_english'=>$p['target_is_english']];
 }
 function crma1211_generate($m,$rows,$services,$cfg,$history,$docs,&$detail,$authorize,&$catalogue_prices=null,&$identity=null,&$next_action=null,$customer_verified=false,&$used_sources=null){

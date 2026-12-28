@@ -160,7 +160,10 @@ function crma_chat($r,$s){
    if($s->customer){$topic=crma_gap_topic($m);$wpdb->query($wpdb->prepare('INSERT IGNORE INTO '.crma_table('gaps').' (topic_hash,customer,topic) VALUES (%s,%d,%s)',crma_hash(crma_normal($topic)),$s->customer,$topic));}
    $event='unanswered';
  }else $event='answered';
- $record=$answer??'';if($answer!==null)foreach($excerpts as $excerpt)$record.="\n\n".$excerpt['text'];
+ $record=$answer??'';if($answer!==null){
+   foreach($catalogue_prices as $price)$record.="\n\n".$price['title'].' — INR '.$price['price_inr'];
+   foreach($excerpts as $excerpt)$record.="\n\n".$excerpt['text'];
+ }
  if(!crma116_store_turn($s,$m,$record,'agent',$identity))return crma_error('Session changed or message could not be saved.',409);
  if($answer!==null)update_option('crma1212_last_evidence',['at'=>time(),'approved_documents'=>count($docs),'source_ids'=>array_slice($used_sources,0,3)],false);
  crma_event($s,$event);$timing['total_ms']=(int)round((microtime(true)-$started)*1000);$timing['at']=time();$timing['route']=$route;crma1214_record_timing($timing,$cfg['provider']);return ['reference_excerpts'=>$excerpts,'answer'=>$answer,'engine'=>$engine,'route'=>$route,'catalogue_prices'=>$catalogue_prices,'next_action'=>$answer!==null?$next_action:null];

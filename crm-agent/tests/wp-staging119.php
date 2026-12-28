@@ -154,9 +154,13 @@ try {
     crma119_test_assert(crma14_index_ready($cfg,crma14_all_sources())!==null,'approved current index ready');
     remove_filter('pre_http_request',$embedding_http,10);
     crma119_test_assert(crma14_embedding_save(false)&&!get_option('crma14_embedding_index'),'disable deletes cached embeddings');
+    $wpdb->insert(crma_table('documents'),['title'=>'Synthetic approved pricing','body'=>crma_encrypt(wp_json_encode(['format'=>'crma-document-v1','text'=>'PRICE | Poster artwork | INR 1,234 per artwork | Indicative rate; confirm scope and tax.'])),'created'=>time()]);
+    $price_id=(int)$wpdb->insert_id;
+    $price_body=$wpdb->get_var($wpdb->prepare('SELECT body FROM '.crma_table('documents').' WHERE id=%d',$price_id));
+    crma119_test_assert(crma121_doc_approval($price_id,hash('sha256',$price_body),true),'synthetic price document approved');
     wp_set_current_user(0);
     $model_calls=0;
-    $fake_model=function($pre,$args,$url)use(&$model_calls,$doc_id){
+    $fake_model=function($pre,$args,$url)use(&$model_calls,$doc_id,$price_id){
         if(strpos($url,'https://generativelanguage.googleapis.com/')!==0)return $pre;
         $model_calls++;
         $payload=json_decode($args['body'],true);
@@ -174,7 +178,10 @@ try {
             $response=wp_json_encode(['language'=>'English','reply'=>$data['semantic_draft'],'meaning_preserved'=>true]);
         }elseif(isset($data['approved_sources'])){
             crma119_test_assert(strpos($input,'Approved poster artwork')!==false&&strpos($input,'UPDATED-SYNTHETIC-REFERENCE')!==false&&strpos($input,'New Drive guide')===false,'updated approved document reached provider payload; unapproved refreshed Drive excluded');
-            $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry','language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
+            if(($data['message']??'')==='How much does poster artwork cost?'){
+                crma119_test_assert(strpos($input,'reference_price')!==false&&strpos($input,'INR 1,234 per artwork')!==false,'approved structured pricing reaches provider');
+                $response=wp_json_encode(['intent'=>'answer','reply'=>'Here is the listed artwork rate.','sources'=>['d'.$price_id.'p0'],'price_request'=>true,'language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
+            }else $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry','language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
         }else{
             crma119_test_assert(array_keys($data)===['message'],'language detector received current message alone');
             $response=wp_json_encode(['language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
@@ -202,6 +209,10 @@ try {
         crma119_test_assert((int)$wpdb->get_var('SELECT COUNT(*) FROM '.crma_table('messages'))===4,'one AI reply and three user messages persisted without fabricated replies');
         [$status,$intro]=crma119_test_rest('chat',['message'=>'My name is Mira Rao, my business is Cedar Studio.','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$intro['route']==='ai','AI introduction persisted');
+        [$status,$price_reply]=crma119_test_rest('chat',['message'=>'How much does poster artwork cost?','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
+        crma119_test_assert($status===200&&$price_reply['route']==='ai'&&$price_reply['answer']==='Here is the listed artwork rate.'&&$price_reply['reference_excerpts'][0]['kind']==='price'&&$price_reply['reference_excerpts'][0]['text']==='Poster artwork — INR 1,234 per artwork | Indicative rate; confirm scope and tax.'&&$price_reply['catalogue_prices']===[],'real REST route displays exact reviewed indicative rates without automatic quotation');
+        $price_record=$wpdb->get_var("SELECT body FROM ".crma_table('messages')." WHERE role='agent' ORDER BY id DESC LIMIT 1");
+        crma119_test_assert(strpos(crma_decrypt($price_record),'INR 1,234 per artwork')!==false,'displayed rate retained in encrypted history');
         [$status,$guide]=crma119_test_rest('guided',['kind'=>'enquiry','message'=>''],$new['token']);
         crma119_test_assert($status===200&&$guide['route']==='ai'&&$guide['answer']==='உங்கள் வணிகத்தின் பெயர் என்ன?','guided prompt is actual provider text');
         [$status]=crma119_test_rest('guided',['kind'=>'enquiry','message'=>''],$tokens[2]);

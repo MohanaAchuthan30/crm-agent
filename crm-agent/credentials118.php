@@ -122,10 +122,10 @@ function crma118_ai_ui($cfg){
     $last=get_option('crma121_runtime',[]);if(is_array($last)&&($last['provider']??'')===$active&&($last['finger']??'')===crma118_fingerprint($active))echo '<p>Last live AI route: '.esc_html(!empty($last['ok'])?'Conversational reply generated':($last['detail']??'Fallback')).' · '.esc_html(gmdate('Y-m-d H:i',(int)$last['at'])).' UTC</p>';
     $attempt=get_option('crma123_last_attempt',[]);if(is_array($attempt)&&($attempt['provider']??'')===$active&&($attempt['finger']??'')===crma118_fingerprint($active))echo '<p><strong>Last model attempt:</strong> '.esc_html($attempt['detail']??'Unknown').' · '.esc_html(gmdate('Y-m-d H:i',(int)$attempt['at'])).' UTC</p>';
     echo '<p><strong>Setup:</strong> Save key → test connection → test conversational reply → authorize provider → open a NEW frontend chat. <a href="'.esc_url(admin_url('options-privacy.php')).'">Review privacy policy</a>. Uploaded documents must be individually approved for AI use.</p>';
-    echo '<section class="crma-card"><h3>Approved context inventory</h3><p>Preview up to fifty approved passages. The selected provider decides relevance during the conversation; no model request is made by this preview.</p>';
+    echo '<details class="crma-card crma-expand" '.(get_transient('crma123_preview_'.get_current_user_id())!==false?'open':'').'><summary>Approved context inventory</summary><p>Preview up to fifty approved passages. The selected provider decides relevance during the conversation; no model request is made by this preview.</p>';
     crma_form('ai123_preview');crma_end('Preview approved context');
     $preview=get_transient('crma123_preview_'.get_current_user_id());if(is_array($preview)){delete_transient('crma123_preview_'.get_current_user_id());echo '<p><strong>'.count($preview).' approved passages shown</strong></p>';if(!$preview)echo '<p>No approved knowledge is available. Add or review relevant services, FAQ answers or document content.</p>';else foreach($preview as $source){echo '<details><summary>'.esc_html($source['kind'].' · '.$source['title'].' · '.$source['id']).'</summary><p>'.esc_html(crma121_clip($source['text'],650)).'</p></details>';}}
-    echo '</section>';
+    echo '</details>';
     crma_form('ai118_activate');echo '<label>Active provider <select name="provider">';
     foreach(crma_providers() as $id=>$label)echo '<option value="'.esc_attr($id).'" '.selected($active,$id,false).'>'.esc_html($label).'</option>';
     echo '</select></label><p><label><input type="checkbox" name="ai_consent"> I authorize the selected provider to process service questions, recent redacted conversation messages, voluntarily shared names and businesses, and approved business knowledge. I have updated the privacy notice.</label></p>';
@@ -135,7 +135,9 @@ function crma118_ai_ui($cfg){
     $defaults=['openai'=>'gpt-4o-mini','anthropic'=>'','gemini'=>'','groq'=>'','openrouter'=>'openrouter/free','custom'=>''];
     foreach(crma118_external() as $id=>$label){
         $p=crma118_profile($id);$key=crma118_secret($id);
-        echo '<article class="crma118-card"><h3>'.esc_html($label).'</h3><p>'.($active===$id&&$state['external_ai']?'Active conversational provider':'Saved profiles are not used until activated').'</p><p class="crma118-state">'.esc_html(crma118_status($id,$key!=='')).'</p><p>Key: <code>'.esc_html(crma118_mask($key)).'</code></p>';
+        $status=crma_dashboard_test($id,$key!=='');
+        $open=($active===$id||($_GET['provider_view']??'')===$id);
+        echo '<details class="crma118-card crma-provider" '.($open?'open':'').'><summary><strong>'.esc_html($label).'</strong><span>'.($active===$id&&$state['external_ai']?crma_status_badge('good','Active'):'').crma_status_badge($status[0],$status[1]).'</span></summary><p class="crma118-state">'.esc_html(crma118_status($id,$key!=='')).'</p><p>Key: <code>'.esc_html(crma118_mask($key)).'</code></p>';
         crma_form('ai118_profile');echo '<input type="hidden" name="provider" value="'.esc_attr($id).'">';
         crma_field('model','Model ID',$p['model']??$defaults[$id]);
         if($id==='custom')crma_field('custom_url','HTTPS chat completions URL',$p['custom_url']??'');
@@ -149,7 +151,7 @@ function crma118_ai_ui($cfg){
             crma_form('ai121_test');echo '<input type="hidden" name="provider" value="'.esc_attr($id).'">';crma_end('Test conversational reply');
             crma_form('ai118_remove');echo '<input type="hidden" name="provider" value="'.esc_attr($id).'"><label><input type="checkbox" name="confirm_remove" required> Confirm removal</label>';crma_end('Remove key');
         }
-        echo '</article>';
+        echo '</details>';
     }
     echo '</div>';
 }

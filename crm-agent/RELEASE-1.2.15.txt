@@ -1,0 +1,22 @@
+CRM Agent 1.2.15 — Approved pricing and current-turn language
+Author: Mohana Achuthan
+
+- An owner-approved document may contain one price per line in the format:
+  PRICE | Service or package | INR amount per unit | Conditions
+  The rate can also use Starting from, From, or Up to. Review the full row before approval.
+- Structured price rows become independently retrievable approved passages. The selected AI provider chooses relevant cited IDs and controls conversational wording. The server displays exact approved rates and conditions separately, without an invented quote or manual conversational template.
+- Prices requested from unstructured approved documents are still supported by exact reference excerpts. No private or unapproved content is eligible.
+- The price cards and ordinary approved reference details use separate headings. Exact displayed data is retained in the encrypted conversation record.
+- Corrective model request includes the specific validation failure; large-corpus turns may use one additional authorized retry (maximum three total requests, bounded provider deadline). Rate limits, consent, credential checks and verified-record isolation remain in force.
+- A Unicode check prevents substantive native-script visitor messages from receiving a Latin-only response unless explicitly requested. Prior assistant language is not a binding language preference.
+- All rates remain indicative unless a separately configured catalogue/payment workflow applies. No changes to payment authorization or email verification.
+- Existing documents, settings and API keys remain intact. Owner must review any new or changed document before public use.
+- Production publication requires passing the GitHub CI PHP, WordPress and browser tests. Live provider evaluation is required after installation.
+
+Dashboard refresh (same version):
+- Six primary work areas: Overview, Inbox, Knowledge, Sales & projects, Analytics, Settings. Existing URLs and all forms remain registered; contextual tabs group related destinations.
+- Overview shows site readiness, real counters, active AI configuration, matching credential-test status and last attempt, Drive sync state, mail transport status, Google report tests, Razorpay sandbox and detected WordPress plugins. No automatic network request, activation or data transfer occurs when viewing the dashboard.
+- Credential state distinguishes configured, untested, passed, failed, activated and detected. A changed credential invalidates an old result. A completed Drive scan is not proof of continuing file access, nor does a passed connection test guarantee a conversational reply.
+- Provider settings and technical tools are collapsible, files/currency and conversation links clearer. Saved secrets remain masked by default. Existing admin POST processing, data schema, AI conversation/retrieval, security, payments, update logic and frontend widget are unchanged.
+- Admin CSS/JS cache key includes file modification time for same-version replacement.
+- Same-version package is a new candidate, not a new auto-update. If v1.2.15 is already installed, back up and replace using the ZIP on staging. Do not overwrite a published GitHub tag/release.

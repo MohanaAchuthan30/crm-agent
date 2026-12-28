@@ -1,5 +1,5 @@
 === CRM Agent ===
-Stable tag: 1.2.14
+Stable tag: 1.2.15
 Requires at least: 5.8
 Requires PHP: 7.4
 Developer: Mohana Achuthan
@@ -29,5 +29,5 @@ Setup:
 
 Backups include reviewed CRM settings and Drive subscription. Restoration
 requires a reviewed staging migration. Uninstall retains data by default.
-See RELEASE-1.2.14.txt for revision details. This package is not a security
+See RELEASE-1.2.15.txt for revision details. This package is not a security
 certification; production use requires the release and live-account tests.

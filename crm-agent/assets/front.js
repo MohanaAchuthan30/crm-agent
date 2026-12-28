@@ -114,7 +114,15 @@ async function chatReply(m,t=null){
      for(const p of d.catalogue_prices)list.append(make('p',p.title+' — INR '+p.price_inr));
      $('.crma-history').append(list);
    }
-   if(Array.isArray(d.reference_excerpts)&&d.reference_excerpts.length){const list=make('div');list.className='crma-catalogue-prices';list.append(make('strong','Reference details'));for(const x of d.reference_excerpts)list.append(make('p',x.text));$('.crma-history').append(list);}
+   if(Array.isArray(d.reference_excerpts)&&d.reference_excerpts.length){
+     for(const kind of ['price','reference']){
+       const items=d.reference_excerpts.filter(x=>kind==='price'?x.kind==='price':x.kind!=='price');
+       if(!items.length)continue;
+       const list=make('div');list.className='crma-catalogue-prices';
+       list.append(make('strong',kind==='price'?'Indicative pricing':'Reference details'));
+       for(const x of items)list.append(make('p',x.text));$('.crma-history').append(list);
+     }
+   }
    status('');
  }else {if(turn&&turn.remove)turn.remove();if(t&&!t.value)t.value=m;status(['provider_changed','consent_required'].includes(d.route)?'Chat settings changed. End chat and start again.':'A response is unavailable. Please try again.');}
  if(d.route==='ai'&&typeof d.answer==='string'&&d.answer.trim()&&d.next_action==='recover'){purpose='recover';if(verified)await refresh();else auth('recover','');return;}

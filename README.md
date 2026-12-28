@@ -1,3 +1,7 @@
+# CRM Agent 1.2.15 — approved pricing and language reliability
+
+Publish using exact commit message `Publish CRM Agent v1.2.15` after passing CI. The updater treats 1.2.15 as a new release. See crm-agent/RELEASE-1.2.15.txt for pricing row format and tests. Historical notes follow.
+
 # CRM Agent 1.2.14 — Round 2 QA remediation revision
 This package retains the requested version 1.2.14. Replace manually on staging if the installed version is already 1.2.14; the GitHub updater does not install identical versions. Do not overwrite a published release or tag. Configure Turnstile under Security before offering private email verification. Ordinary chat is not blocked by the extra burst challenge when Turnstile is unconfigured; existing per-IP and AI limits still apply. Default AI network limit: 12 provider allocations/hour; site 100/hour, configurable. Email: 3 per recipient/hour, 10/day, 12 per network/hour, 200 site-wide/day (configurable). Conversation, event and consent deletion is OFF unless the owner explicitly opts in and acknowledges a backup; a 90-day period is suggested. The last 20% of the total AI budget is reserved for verified customers; commercial records are retained. Uninstall retains data unless expressly opted in. Backup restoration is a reviewed staging migration. Test all provider and knowledge flows before production.
 
@@ -115,3 +119,6 @@ Publish via exact commit message `Publish CRM Agent v1.2.13`.
 
 ### 1.2.14 — bounded AI retrieval and expanded knowledge
 Single provider-generated turn for smaller contexts; large contexts use AI query expansion plus full-corpus ranking. Approved text only, verified against current revisions, encrypted short-lived cache, exact cited reference excerpts, expanded office formats, re-extraction and reviewed batch approval, last-turn timing diagnostics. No automatic customer-facing publication. Publish via exact commit message `Publish CRM Agent v1.2.14`.
+
+### Same-version dashboard refresh
+The dashboard-release candidate retains v1.2.15 and the existing schema. Run the complete CI workflow before publishing. Existing v1.2.15 installations will not receive a version-based update notice for this revision; replace on staging with the new ZIP after backup. Dashboard-specific PHP and responsive browser tests are now part of CI.

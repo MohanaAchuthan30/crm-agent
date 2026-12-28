@@ -79,15 +79,32 @@ function crma1214_trim_history($history,$m){
 }
 function crma1214_quotes($envelope,$sources){
     $out=[];$by=[];foreach($sources as $s)$by[$s['id']]=$s;
+    if(!is_array($envelope['sources']??null)||count($envelope['sources'])>3)return null;
+    foreach($envelope['sources'] as $id)if(!is_string($id))return null;
     $requested=$envelope['reference_excerpts']??[];
     if(!is_array($requested)||count($requested)>3)return null;
     foreach($requested as $x){
+        if(!is_array($x))return null;
         $id=$x['id']??null;$text=$x['text']??null;
         if(!is_string($id)||!in_array($id,$envelope['sources']??[],true)||!isset($by[$id])||$by[$id]['kind']!=='document'||!is_string($text)||strlen($text)<12||strlen($text)>600||strpos($by[$id]['text'],$text)===false||preg_match('~[<>]|\[redacted\]|\[sensitive value removed\]|\[payment number removed\]~iu',$text)||!crma14_links_safe($text,[$by[$id]])||!crma14_payment_claim_safe($text))return null;
         // Only an exact contiguous passage may be shown. No computed prices or quote creation.
         $out[]=['text'=>$text,'title'=>$by[$id]['title']];
     }
+    // The model picks source IDs; only exact, parsed owner-approved rows supply amounts.
+    if(($envelope['intent']??'')==='answer'&&($envelope['price_request']??false)===true){
+        foreach(array_unique($envelope['sources']??[]) as $id){
+            if(!isset($by[$id])||$by[$id]['kind']!=='reference_price')continue;
+            $price=crma1215_price_row($by[$id]['text']);
+            if(!$price)return null;
+            $out[]=['kind'=>'price','title'=>$price['title'],'text'=>$price['title'].' — '.$price['rate'].' | '.$price['note']];
+        }
+    }
     return $out;
+}
+function crma1215_mixed_script_valid($current,$reply,$profile){
+    if($profile['script']!=='Mixed'||$profile['explicit'])return true;
+    // Every native-letter turn needs native writing in the response, not just a Mixed label.
+    return !preg_match('/(?=\p{L})\P{Latin}/u',$current)||preg_match('/(?=\p{L})\P{Latin}/u',$reply);
 }
 function crma1214_generate($m,$rows,$services,$cfg,$history,$docs,&$detail,$authorize,&$catalogue_prices,&$identity,&$next_action,$customer_verified,&$used_sources,&$excerpts,&$stats){
     $catalogue_prices=[];$identity=[];$next_action=null;$used_sources=[];$excerpts=[];
@@ -96,7 +113,7 @@ function crma1214_generate($m,$rows,$services,$cfg,$history,$docs,&$detail,$auth
     $sources=crma121_sources($m,$history,$rows,$services,$docs);
     $stats['passages']=count($sources);
     $call=function($prompt,$input,$max)use($cfg,$authorize,&$stats,&$detail,$start){
-        if($stats['calls']>=2||microtime(true)-$start>=20||($stats['calls']>0&&(!is_callable($authorize)||!$authorize()))){$detail='Provider request budget exhausted';return null;}
+        if($stats['calls']>=3||microtime(true)-$start>=20||($stats['calls']>0&&(!is_callable($authorize)||!$authorize()))){$detail='Provider request budget exhausted';return null;}
         $stats['calls']++;$t=microtime(true);
         // A bounded total deadline is apportioned across the requests.
         $local=$cfg;$local['request_timeout']=max(1,min(15, (int)floor(27-(microtime(true)-$start))));
@@ -132,7 +149,7 @@ function crma1214_generate($m,$rows,$services,$cfg,$history,$docs,&$detail,$auth
     $stats['input_bytes']=strlen($input);$stats['selected']=count($context['approved_sources']);
     $stats['retrieval_ms']+=(int)max(0,round((microtime(true)-$start)*1000)-$stats['provider_ms']-$stats['retrieval_ms']);
     $prompt=crma121_prompt().'
-The final message field is the latest visitor turn. Before answering identify its actual language and writing style independently; if current_language_profile is supplied, use it as a second current-turn signal, not a historical preference; never imitate previous assistant language. Return extra fields language (English label), script (Unicode script property or Mixed), explicit (boolean; current turn explicitly requests another language/script), target_is_english (boolean). The reply MUST match that profile. Keep answers focused: normally one to three short sentences, only ask one useful next question. Give more detail when explicitly requested. Use prior visitor language only for truly ambiguous turns. Answer directly and conversationally instead of announcing that a source is missing if another approved source supports the answer. When a visitor asks for exact price, scope, revision count or timeline and a cited approved document provides it, you may include reference_excerpts, an array of up to three objects {"id":"cited document passage ID","text":"exact contiguous excerpt from that passage, maximum 600 bytes"}. Select only relevant customer-facing wording, including necessary currency, tax, range, scope or conditions together. Do not alter, translate or calculate these excerpts. The server shows them as source excerpts, not fixed quotations. Your reply remains natural in the visitor language; ordinary non-price numbers must occur exactly in cited passages, and all pricing remains separate; do not refer to a homepage if a relevant document is available. Never select an excerpt containing confidential/internal information or redaction markers. Catalogue pricing always remains separate. Return JSON only.';
+The final message field is the latest visitor turn. Before answering identify its actual language and writing style independently; if current_language_profile is supplied, use it as a second current-turn signal, not a historical preference; never imitate previous assistant language. Return extra fields language (English label), script (Unicode script property or Mixed), explicit (boolean; current turn explicitly requests another language/script), target_is_english (boolean). The reply MUST match that profile. Keep answers focused: normally one to three short sentences, only ask one useful next question. Give more detail when explicitly requested. Use prior visitor language only for truly ambiguous turns. Answer directly and conversationally instead of announcing that a source is missing if another approved source supports the answer. When a visitor asks for exact price, scope, revision count or timeline and a cited approved document provides it, you may include reference_excerpts, an array of up to three objects {"id":"cited document passage ID","text":"exact contiguous excerpt from that passage, maximum 600 bytes"}. Select only relevant customer-facing wording, including necessary currency, tax, range, scope or conditions together. Do not alter, translate or calculate these excerpts. The server shows them as source excerpts, not fixed quotations. Your reply remains natural in the visitor language; ordinary non-price numbers must occur exactly in cited passages, and all pricing remains separate; do not refer to a homepage if a relevant document is available. Never select an excerpt containing confidential/internal information or redaction markers. For a price question, set price_request=true and cite the matching reference_price or service ID whenever available. Each reference_price is a complete authoritative price row. Do not copy the row or any currency, amount, price number or spelled-out price in your reply or reference_excerpts; the server automatically displays its exact listed rate and conditions when cited. Do not invent a quote or omit a relevant listed rate. For other approved document passages, use relevant exact reference_excerpts when necessary. Catalogue pricing always remains separate. Return JSON only.';
     $attempt=0;
     do{
         $raw=$call($prompt,$input,2048);
@@ -140,12 +157,12 @@ The final message field is the latest visitor turn. Before answering identify it
         $profile=crma1211_profile($raw,$current);
         $reply=crma121_parse($raw,$context['approved_sources'],$m,$reason,$prices,$id,$action);
         $quotes=$env?crma1214_quotes($env,$context['approved_sources']):null;
-        if($reply!==null&&$profile&&(!$plan_profile||($profile['script']===$plan_profile['script']&&$profile['target_is_english']===$plan_profile['target_is_english']))&&crma1211_script_matches($reply,$profile['script'])&&$quotes!==null){
+        if($reply!==null&&$profile&&crma1211_script_matches($reply,$profile['script'])&&crma1215_mixed_script_valid($current,$reply,$profile)&&$quotes!==null){
             $catalogue_prices=$prices;$identity=$id;$next_action=$action;$used_sources=array_values($env['sources']);$excerpts=$quotes;return $reply;
         }
         if($detail==='Response received')$detail='Invalid grounded response: '.($reply===null?$reason:(!$profile?'language profile':($quotes===null?'reference excerpt':'writing script')));
-        if($stats['calls']>=2||$attempt++||!(strpos($detail,'Invalid grounded response:')===0||in_array($detail,['Provider HTTP 502','Provider HTTP 503','Provider HTTP 504'],true)))break;
-        $prompt.=' Correct the JSON, source citations, exact excerpts and current-turn language and script. Do not invent facts.';
+        if($stats['calls']>=3||$attempt++||!(strpos($detail,'Invalid grounded response:')===0||in_array($detail,['Provider HTTP 502','Provider HTTP 503','Provider HTTP 504'],true)))break;
+        $prompt.=' Repair the previous response. Validator result: '.$detail.'. Return valid JSON. Never put money or unsupported numerals in reply. For price questions cite the correct reference_price or service ID and set price_request true; leave the rate to the server. Match the most recent visitor message script, not prior responses; do not label a single-script turn Mixed to evade validation. Do not invent facts.';
     }while(true);
     return null;
 }
