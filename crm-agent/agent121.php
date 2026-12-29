@@ -179,7 +179,7 @@ function crma123_number_safe($reply,$intent,$sources=[]){
     $amount='(?:\p{N}+|(?<![\p{L}\p{M}])'.$words.'(?![\p{L}\p{M}]))';
     if(preg_match('~'.$amount.'.{0,45}'.$money.'|'.$money.'.{0,45}'.$amount.'~isu',$scan))return false;
     if(preg_match('~(?:ஆயிரம்|லட்சம்|கோடி|हजार|हज़ार|लाख|करोड़|ಸಾವಿರ|ಲಕ್ಷ|వేలు|లక్ష|ആയിരം|ലക്ഷം).{0,30}'.$money.'|'.$money.'.{0,30}(?:ஆயிரம்|லட்சம்|கோடி|हजार|हज़ार|लाख|करोड़|ಸಾವಿರ|ಲಕ್ಷ|వేలు|లక్ష|ആയിരം|ലക്ഷം)~isu',$scan))return false;
-    if(preg_match('~(?:ஆயிரம்|ஆயிரத்து|ஆயிர|லட்சம்|லட்சத்து|கோடி)[\p{L}\p{M}\s]{0,40}(?:ரூபாய்|ரூபா|ருபாய்)|(?:ரூபாய்|ரூபா|ருபாய்)[\p{L}\p{M}\s]{0,40}(?:ஆயிரம்|ஆயிரத்து|லட்சம்|லட்சத்து|கோடி)~u',$scan))return false;
+    if(preg_match('~(?:[ஆா]யிர(?:ம்|த்து)?|நூறு|நூற்று|லட்சம்|லட்சத்து|கோடி)[\p{L}\p{M}\s]{0,40}(?:ரூபாய்|ரூபா|ருபாய்)|(?:ரூபாய்|ரூபா|ருபாய்)[\p{L}\p{M}\s]{0,40}(?:[ஆா]யிர(?:ம்|த்து)?|நூறு|நூற்று|லட்சம்|லட்சத்து|கோடி)~u',$scan))return false;
     // Magnitudes such as "5 lakh" can be prices without a currency symbol. No short romanised homonyms ("do").
     if(preg_match('~'.$amount.'\s*(?:lakhs?|crores?|lakh|crore|லட்சம்|லட்ச|கோடி|लाख|करोड़|ಲಕ್ಷ|లక్ష|ലക്ഷം)(?![\p{L}\p{M}])~iu',$scan))return false;
     if(preg_match('~\b(?:costs?|charges?|priced|price|fee|pay|payment|budget|amount|total)\b\s*(?:(?:is|of|at|for|will\s+be|would\s+be|starts?\s+at|around|about|approximately)\s+){0,3}'.$amount.'~isu',$scan))return false;
