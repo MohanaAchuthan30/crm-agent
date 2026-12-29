@@ -93,6 +93,14 @@ checks={
 'guided provider path': 'crma_provider_call($cfg,$prompt,$input' in (p/'knowledge116.php').read_text() and 'guideBubble' in j,
 'joiners stripped for domain scan': '\\x{200C}\\x{200D}' in (p/'agent121.php').read_text(),
 'staging runner guarded':"CRMA119_DISPOSABLE" in (p/'tests/wp-staging119.php').read_text(),
+'unified knowledge navigation single entry point': (p/'workspace.php').read_text().count('aria-label="Knowledge sections"')==1 and "if($current==='knowledge'){crma_knowledge_navigation($page);}" in (p/'workspace.php').read_text(),
+'unified library bounded pagination': 'UNION ALL' in (p/'workspace.php').read_text() and 'LIMIT 10 OFFSET' in (p/'workspace.php').read_text() and 'CRMA_CATALOGUE_AI_LIMIT' in (p/'workspace.php').read_text(),
+'public catalogue cursor and exact ID retrieval': 'WHERE id>%d ORDER BY id LIMIT 101' in c and 'function crma_selected_bundle(' in c,
+'office text growth bounded before append': 'strlen($text)+strlen($separator)+strlen($part)>CRMA116_MAX_TEXT_BYTES' in (p/'knowledge116.php').read_text(),
+'Drive missing files not silently hidden': 'crma14_sync_reconcile($job)' in (p/'advanced1214.php').read_text() and "['missing_files']" in (p/'workspace.php').read_text(),
+'backup export reauthentication': 'function crma_backup_reauth(' in m and 'confirm_password' in m,
+'SMTP destination-bound credentials': 'crma_smtp_destination' in (p/'integrations.php').read_text() and 'crma-smtp-v1:' in (p/'integrations.php').read_text(),
+
 }
 for name,value in checks.items():
     assert value,name

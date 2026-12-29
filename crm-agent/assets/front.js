@@ -20,23 +20,45 @@ function captchaApi(){
 function init(root){if(root.dataset.crmaInit)return;root.dataset.crmaInit='1';const $=s=>root.querySelector(s);let liveConfig=null,externalConsent=false,token='',busy=false,verified=false,step='',purpose='',pending=null;let captchaWidget=null,captchaToken='',captchaLoading=null,captchaAction='crma_otp';let email='',draft='',savedRequest=false;const input=$('.crma-private-input'),textarea=$('.crma-message textarea'),send=$('.crma-send-label'),normalSend=send.textContent,normalPlaceholder=textarea.placeholder;const status=s=>{$('.crma-status').textContent=s;};const scroll=()=>{const c=$('.crma-content');c.scrollTop=c.scrollHeight;};const say=(role,text)=>{const p=make('p',text);p.className='crma-msg crma-'+role;$('.crma-empty').hidden=true;$('.crma-history').append(p);scroll();return p;};
 async function api(path,body={}){const u=new URL(root.dataset.api,location.href);if(u.origin!==location.origin)throw Error('CRM endpoint must use the current website.');if(u.searchParams.has('rest_route'))u.searchParams.set('rest_route',u.searchParams.get('rest_route').replace(/\/$/,'')+'/'+path);else u.pathname=u.pathname.replace(/\/$/,'')+'/'+path;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);try{const res=await fetch(u,{method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json','X-CRMA-Session':token},body:JSON.stringify(body)});const data=await res.json();if(!res.ok){const err=Error(data.message||'Request failed.');err.status=res.status;err.code=data.code;throw err;}return data;}finally{clearTimeout(timeout);}}
 const storageKey='crma-session-v2:'+root.dataset.api;
-function saveToken(value){token=value;try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey);}catch{}}
+let restorePending=false;
+function saveToken(value){token=value;if(!value)restorePending=false;try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey);}catch{}}
 function savedToken(){try{const t=sessionStorage.getItem(storageKey);return /^[a-f0-9]{64}$/.test(t||'')?t:'';}catch{return '';}}
 async function restoreSession(){
- const saved=savedToken();if(!saved)return;
- saveToken(saved);
+ const saved=token||savedToken();if(!saved)return false;
+ saveToken(saved);restorePending=true;let resumeAttempted=false;status('Restoring chat…');
  try{
-   await chatConfig();const d=await api('resume');
+   await chatConfig();resumeAttempted=true;const d=await api('resume');
+   if(!d||typeof d.verified!=='boolean'||typeof d.external_ai!=='boolean'||!Array.isArray(d.history))throw Error('Invalid resume response.');
    verified=d.verified===true;externalConsent=d.external_ai===true;
    $('.crma-history').replaceChildren();for(const row of (Array.isArray(d.history)?d.history:[]))if(['user','agent','system'].includes(row.role)&&typeof row.body==='string')say(row.role,row.body);
-   $('.crma-active').hidden=false;$('.crma-logout').hidden=false;
- }catch(e){saveToken('');verified=false;externalConsent=false;status('Could not restore chat. Start a new conversation.');}
+   restorePending=false;$('.crma-active').hidden=false;$('.crma-logout').hidden=false;status('');return true;
+ }catch(e){
+   verified=false;externalConsent=false;
+   if(resumeAttempted&&e.status===401&&e.code==='crma_error'){
+     saveToken('');$('.crma-active').hidden=true;$('.crma-logout').hidden=true;status('Chat session expired. Send again to start a new conversation.');
+   }else{
+     // A temporary outage must never discard the opaque session token or permit a new start.
+     $('.crma-logout').hidden=false;status('Could not restore chat. Send again to retry, or reload this page. Your existing session has been kept.');
+   }
+   return false;
+ }
 }
 async function run(fn){if(busy)return;busy=true;root.setAttribute('aria-busy','true');$('.crma-message button').disabled=true;try{await fn();}catch(e){status(e.name==='AbortError'?'Request timed out. Check status before retrying.':(e.status===401?'Session expired. Select End chat and start a new conversation.':e.message||'Request unavailable.'));}finally{busy=false;root.removeAttribute('aria-busy');$('.crma-message button').disabled=false;}}
 function button(label,fn,dest){const b=make('button',label);b.type='button';b.addEventListener('click',()=>run(fn));dest.append(b);return b;}
 const money=n=>'₹'+(Number(n)/100).toFixed(2);
 async function refresh(){const d=await api('private');const dest=$('.crma-records');dest.replaceChildren();dest.hidden=false;dest.append(make('h4','Your quotations'));for(const q of d.quotes){const card=make('div');card.className='crma-card';card.append(make('strong','#'+q.id+' — '+money(q.amount)),make('p',q.scope),make('p',q.status));const id=Number(q.id);if(q.status==='approved_unpaid'){const label=make('label');const cb=make('input');cb.type='checkbox';label.append(cb,document.createTextNode(' I accept this quotation, including its scope and terms.'));card.append(label);button('Accept quotation',async()=>{if(!cb.checked){status('Please confirm the quotation first.');return;}await api('accept',{quote_id:id,accept:true});await refresh();},card);}if(q.status==='accepted_unpaid'&&d.test_checkout){button('Pay in Razorpay test mode',async()=>{const pay=await api('checkout',{quote_id:id});if(pay.status!=='checkout_ready'){status('Payment state: '+pay.status+'. Check status before retrying.');await refresh();return;}const R=await razorpay();const checkout=new R({key:pay.key,amount:pay.amount,currency:pay.currency,order_id:pay.order_id,name:'CRM Agent test booking',description:'Test payment only',handler:async response=>{await run(async()=>{const result=await api('payment_verify',{quote_id:id,order_id:response.razorpay_order_id,payment_id:response.razorpay_payment_id,signature:response.razorpay_signature});status('Test payment: '+result.status);await refresh();});},modal:{ondismiss:()=>status('Checkout closed. Check payment status before retrying.')}});checkout.on('payment.failed',()=>status('Test payment not completed. Check status before retrying.'));checkout.open();},card);button('Check test payment status',async()=>{const result=await api('payment_status',{quote_id:id});status('Test payment: '+result.status);await refresh();},card);}dest.append(card);}if(!d.quotes.length)dest.append(make('p','No quotations yet.'));dest.append(make('h4','Your projects'));for(const p of d.projects){const card=make('div');card.className='crma-card';card.append(make('strong',p.title),make('p',p.status));if(p.quote_id)card.append(make('small','Quotation #'+p.quote_id));if(p.scope)card.append(make('p',p.scope));dest.append(card);}if(!d.projects.length)dest.append(make('p','No project records found.'));if(purpose==='recover'&&Array.isArray(d.history)&&d.history.length){const past=make('details');past.append(make('summary','Saved conversation history'));for(const m of d.history){if(m.role==='user'||m.role==='agent'){const p=make('p',m.body);p.className='crma-msg crma-'+m.role;past.append(p);}}dest.append(past);}scroll();}
-async function catalogue(){const data=await api('catalogue');const dest=$('.crma-services');dest.replaceChildren();for(const s of data.services){const lab=make('label');const input=make('input');input.type='checkbox';input.value=s.id;lab.append(input,document.createTextNode(' '+s.title+' — '+money(s.price)));dest.append(lab,make('small',s.description));}if(!data.services.length)dest.append(make('p','No approved catalogue items yet.'));}
+async function catalogue(){
+ const dest=$('.crma-services');
+ const addPage=(data,cursor)=>{
+   if(!Array.isArray(data.services))throw Error('Catalogue is unavailable. Please try again.');
+   for(const s of data.services){const lab=make('label');const input=make('input');input.type='checkbox';input.value=s.id;lab.append(input,document.createTextNode(' '+s.title));dest.append(lab,make('small',s.description));}
+   if(!cursor&&!data.services.length)dest.append(make('p','No approved catalogue items yet.'));
+   if(Number.isSafeInteger(data.next_cursor)&&data.next_cursor>cursor){const more=button('Load more services',async()=>{
+     more.disabled=true;try{const next=await api('catalogue',{cursor:data.next_cursor});if(!Array.isArray(next.services))throw Error('Catalogue is unavailable. Please try again.');more.remove();addPage(next,data.next_cursor);scroll();}catch(e){more.disabled=false;throw e;}
+   },dest);}
+ };
+ const data=await api('catalogue',{cursor:0});if(!Array.isArray(data.services))throw Error('Catalogue is unavailable. Please try again.');dest.replaceChildren();addPage(data,0);
+}
 function enquiry(){const ids=Array.from(root.querySelectorAll('.crma-services input:checked'),x=>Number(x.value));const value=$('.crma-budget').value.trim();if(!/^\d{1,8}(\.\d{1,2})?$/.test(value))throw Error('Enter a valid budget in rupees.');return {service_ids:ids,budget:Math.round(Number(value)*100),business:$('.crma-business').value,detail:$('.crma-detail').value,fixed_scope:$('.crma-fixed-scope').checked};}
 const launch=$('.crma-launch');if(launch)launch.addEventListener('click',()=>{const p=$('.crma-panel');p.hidden=!p.hidden;launch.setAttribute('aria-expanded',String(!p.hidden));});
 async function chatConfig(){
@@ -50,6 +72,7 @@ async function chatConfig(){
  return d;
 }
 async function ensure(){
+ if(restorePending)return await restoreSession();
  if(token)return true;
  const current=await chatConfig();
  externalConsent=current.external_ai;
@@ -101,30 +124,15 @@ async function verifyCode(code){
  await refresh();textarea.focus();
 }
 async function guided(kind,message=''){const d=await api('guided',{kind,message});if(typeof d.answer!=='string'||!d.answer.trim())throw Error('A response is unavailable. Please try again.');return d;}
-// Only validated AI text enters an agent message bubble. Status and catalogue are UI.
+// Only the validated response, including gated rates, enters the agent bubble.
 async function chatReply(m,t=null){
  $('.crma-suggestion').hidden=true;$('.crma-records').hidden=true;status('Thinking…');
  const turn=say('user',m);if(t&&t.value.trim()===m)t.value='';
  let d;try{d=await api('chat',{message:m,external_ai:externalConsent,external_provider:liveConfig?.provider||root.dataset.provider});}catch(e){if(turn&&turn.remove)turn.remove();if(t&&!t.value)t.value=m;throw e;}
  if(typeof d.answer==='string'&&d.answer.trim()&&d.route==='ai'){
    say('agent',d.answer);
-   if(Array.isArray(d.catalogue_prices)&&d.catalogue_prices.length){
-     const list=make('div');list.className='crma-catalogue-prices';
-     list.append(make('strong','Listed prices'));
-     for(const p of d.catalogue_prices)list.append(make('p',p.title+' — INR '+p.price_inr));
-     $('.crma-history').append(list);
-   }
-   if(Array.isArray(d.reference_excerpts)&&d.reference_excerpts.length){
-     for(const kind of ['price','reference']){
-       const items=d.reference_excerpts.filter(x=>kind==='price'?x.kind==='price':x.kind!=='price');
-       if(!items.length)continue;
-       const list=make('div');list.className='crma-catalogue-prices';
-       list.append(make('strong',kind==='price'?'Indicative pricing':'Reference details'));
-       for(const x of items)list.append(make('p',x.text));$('.crma-history').append(list);
-     }
-   }
    status('');
- }else {if(turn&&turn.remove)turn.remove();if(t&&!t.value)t.value=m;status(['provider_changed','consent_required'].includes(d.route)?'Chat settings changed. End chat and start again.':'A response is unavailable. Please try again.');}
+ }else {status(['provider_changed','consent_required'].includes(d.route)?'Message saved. Chat settings changed. End chat and start again.':'Message saved, but a response is unavailable. Send a follow-up or try again as a new message.');}
  if(d.route==='ai'&&typeof d.answer==='string'&&d.answer.trim()&&d.next_action==='recover'){purpose='recover';if(verified)await refresh();else auth('recover','');return;}
  const suggestion=$('.crma-suggestion');if(suggestion){suggestion.replaceChildren();suggestion.hidden=true;
    if(d.route==='ai'&&typeof d.answer==='string'&&d.answer.trim()&&['services','enquiry'].includes(d.next_action)&&root.dataset.quick!=='0'){
@@ -158,7 +166,6 @@ $('.crma-message').addEventListener('submit',e=>{e.preventDefault();run(async()=
 $('.crma-resend').addEventListener('click',()=>run(async()=>{if(root.dataset.captchaSitekey){setStep('email');input.value=email;status('Complete the security check to resend.');await prepareCaptcha();}else await requestCode(email);}));
 $('.crma-change-email').addEventListener('click',()=>run(async()=>{resetCaptcha();setStep('email');if(root.dataset.captchaSitekey)await prepareCaptcha();}));
 $('.crma-cancel').addEventListener('click',()=>run(async()=>{pending=null;email='';resetCaptcha();$('.crma-discovery').hidden=true;setStep('');status('');textarea.focus();}));
-$('.crma-recommend').addEventListener('click',()=>run(async()=>{const d=await api('recommend',enquiry());$('.crma-estimate').textContent='Selected services: '+money(d.total)+' — '+(d.within_budget?'within budget':'above budget')+'. This is an estimate, not an accepted quotation.';scroll();}));
 $('.crma-submit-enquiry').addEventListener('click',()=>run(async()=>{if(savedRequest)return;const req=enquiry();if(!req.service_ids.length){status('Select at least one service.');return;}if(!verified){const reply=await guided('auth_enquiry');pending=req;$('.crma-discovery').hidden=true;auth('enquiry',reply);return;}const d=await api('requirements',req);savedRequest=true;say('system',d.message);$('.crma-discovery').hidden=true;setStep('');await refresh();}));
 $('.crma-logout').addEventListener('click',()=>run(async()=>{try{await api('logout');}finally{resetCaptcha();saveToken('');verified=false;email='';pending=null;draft='';savedRequest=false;purpose='';setStep('');menu(false);externalConsent=false;liveConfig=null;$('.crma-active').hidden=true;$('.crma-logout').hidden=true;$('.crma-discovery').hidden=true;$('.crma-records').hidden=true;$('.crma-history').replaceChildren();$('.crma-records').replaceChildren();$('.crma-services').replaceChildren();$('.crma-estimate').textContent='';$('.crma-fixed-scope').checked=false;for(const el of root.querySelectorAll('input:not([type=checkbox]),textarea'))el.value='';$('.crma-empty').hidden=false;$('.crma-suggestion').hidden=true;status('Chat ended.');textarea.focus();}}));if(savedToken())void run(restoreSession);}
 function parentVisible(w){for(let e=w.parentElement;e;e=e.parentElement){const c=getComputedStyle(e);if(e.hidden||c.display==='none'||c.visibility==='hidden')return false;}return true;}

@@ -27,6 +27,17 @@ doc=[('[Content_Types].xml',content),('word/document.xml',b'<w:document xmlns:w=
 xlsx=[('[Content_Types].xml',content),('xl/workbook.xml',b'<workbook/>'),('xl/worksheets/sheet1.xml',b'<worksheet><row><c r="A1" t="inlineStr"><is><t>Packaging</t></is></c></row></worksheet>')]
 docbytes=archive(doc);xlsbytes=archive(xlsx);pdfbytes=pdf()
 (out/'sample.docx').write_bytes(docbytes);(out/'sample.xlsx').write_bytes(xlsbytes);(out/'text.pdf').write_bytes(pdfbytes)
+# Synthetic shared-string tests. A valid small ZIP must not amplify repeated
+# cell references into hundreds of MB of extracted strings before size checks.
+shared_base=[('[Content_Types].xml',content),('xl/workbook.xml',b'<workbook/>')]
+save('shared-small.xlsx',shared_base+[
+    ('xl/sharedStrings.xml','<sst><si><r><t>Shared </t></r><r><t>service</t></r></si></sst>'),
+    ('xl/worksheets/sheet1.xml','<worksheet><row><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>0</v></c></row><row><c r="A2" t="inlineStr"><is><t>Second row</t></is></c></row></worksheet>')])
+shared_amplification=shared_base+[('xl/sharedStrings.xml','<sst><si><t>'+'x'*32000+'</t></si></sst>')]
+cells='<c t="s"><v>0</v></c>'*9000
+rows='<row><c t="s"><v>0</v></c></row>'*9000
+save('shared-amplification-row.xlsx',shared_amplification+[('xl/worksheets/sheet1.xml','<worksheet><row>'+cells+'</row></worksheet>')])
+save('shared-amplification-document.xlsx',shared_amplification+[('xl/worksheets/sheet1.xml','<worksheet>'+rows+'</worksheet>')])
 (out/'active.docx').write_bytes(archive(doc+[('word/vbaProject.bin',b'INERT TEST MARKER')]))
 save('valid.zip',[('nested/business.txt','Sample business'),('pricing.csv','title,description,price_inr\nPackaging,Design,5000\n'),('notes.md','# Notes'),('data.json',json.dumps({'sample':True})),('text.pdf',pdfbytes),('sample.docx',docbytes),('sample.xlsx',xlsbytes)])
 for name,path,contents in [('traversal','../ab.txt',b'x'),('absolute','/ab.txt',b'x'),('backslash','a\\b.txt',b'x'),('exec','script.php',b'inert'),('nested','inner.zip',archive([('note.txt',b'x')])),('badjson','bad.json',b'{'),('badpdf','bad.pdf',b'not pdf'),('badencoding','bad.txt',b'\xff'),('fakeoffice','bad.docx',b'not office'),('drivepath','C:/test.txt',b'x')]:

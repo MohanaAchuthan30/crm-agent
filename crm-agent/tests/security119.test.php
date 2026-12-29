@@ -2,6 +2,12 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('ABSPATH', __DIR__);
 $options = []; $buckets = []; $ip = '203.0.113.20'; $network = []; $answers = [];
+$admin=true;$ssl=true;$test_user=(object)['ID'=>7,'user_pass'=>'synthetic-password-hash'];$password_checks=0;
+function current_user_can($cap){global $admin;return $admin&&$cap==='manage_options';}
+function is_ssl(){global $ssl;return $ssl;}
+function wp_get_current_user(){global $test_user;return $test_user;}
+function wp_unslash($s){return stripslashes($s);}
+function wp_check_password($password,$hash,$id){global $password_checks;$password_checks++;return $hash==='synthetic-password-hash'&&$password==='synthetic-current-password';}
 function add_action(...$args) {}
 function get_option($key,$default=false) { global $options; return $options[$key] ?? $default; }
 function update_option($key,$value,$autoload=null) { global $options; $options[$key]=$value; return true; }
@@ -31,6 +37,7 @@ class MockDB {
 }
 $wpdb=new MockDB();
 require __DIR__.'/../security119.php';
+require __DIR__.'/../maintenance.php';
 $n=0;
 function ck($yes,$name){global $n;if(!$yes)throw new RuntimeException($name);$n++;echo "PASS $name\n";}
 $direct=['REMOTE_ADDR'=>'203.0.113.20','HTTP_X_FORWARDED_FOR'=>'198.51.100.9'];
@@ -84,4 +91,11 @@ ck(count($wpdb->deletes)===3,'upgrade preserves conversation data without explic
 $options['crma14_security_limits']['retention_enabled']=true;$wpdb->deletes=[];ck(crma119_cleanup(),'explicit retention cleanup succeeds');
 ck(count($wpdb->deletes)===6,'opted-in cleanup includes retention tables');
 ck(!empty($options['crma119_cleanup_last']['ok']),'cleanup records status');
+$buckets=[];$admin=false;ck(!crma_backup_reauth('synthetic-current-password'),'backup export requires manage_options');$admin=true;
+$ssl=false;ck(!crma_backup_reauth('synthetic-current-password'),'backup export requires HTTPS');$ssl=true;
+ck(!crma_backup_reauth(null)&&!crma_backup_reauth([])&&!crma_backup_reauth(str_repeat('x',4097))&&$password_checks===0,'backup rejects missing, malformed and oversized authentication without password hashing');
+ck(crma_backup_reauth('synthetic-current-password'),'current WordPress password permits backup authentication');
+for($i=0;$i<4;$i++)ck(!crma_backup_reauth('wrong-password'),'incorrect backup authentication denied');
+ck(!crma_backup_reauth('synthetic-current-password')&&$password_checks===5,'backup authentication rate limited before password hashing');
+$test_user->ID=8;ck(crma_backup_reauth('synthetic-current-password'),'backup authentication rate limit isolated per user');
 echo "$n checks passed\n";

@@ -67,6 +67,7 @@ function crma14_links_safe($text,$sources){
     if(!is_string($scan)||preg_match('~[\p{Cf}]|(?:\d{1,3}\.){3}\d{1,3}|\b(?:ftp|file|mailto|javascript|data|tel):~iu',$scan))return false;
     // Refuse disguised separators rather than treating them as ordinary punctuation.
     if(preg_match('~[\p{L}\p{N}]\s*(?:\[\s*\.\s*\]|\(\s*dot\s*\)|\[\s*dot\s*\]|\(\s*\.\s*\)|\s+dot\s+|[\x{3002}\x{FF0E}\x{FF61}])\s*[\p{L}\p{N}]~iu',$scan))return false;
+    if(preg_match('~[\p{L}\p{N}-]\s+\.\s*(?:com|net|org|io|in|co|biz|info|xyz|app|dev|site|online|top|me|ru|uk)(?![\p{L}\p{N}])~iu',$scan))return false;
     $pattern='~(?:https?://)?(?:[\p{L}\p{N}._%+-]+@)?(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?\.)+[\p{L}][\p{L}\p{M}\p{N}-]{1,62}(?:[/:?#][^\s<>"\x27]*)?~iu';
     if(!preg_match_all($pattern,$scan,$m,PREG_OFFSET_CAPTURE))return !preg_match('~https?://|www\.|://~iu',$scan);
     $remainder=preg_replace($pattern,'',$scan);
@@ -91,6 +92,7 @@ function crma14_links_safe($text,$sources){
 function crma14_payment_claim_safe($text){
     // Workflow conditions and receipt of a quotation REQUEST are not payment confirmations.
     $scan=preg_replace('/[\x{200C}\x{200D}]/u','',$text);
+    if(preg_match('~\b(?:your|the)\s+money\s+(?:has\s+)?(?:reached|arrived|come\s+through|been\s+received)\b~iu',$scan))return false;
     $subject='(?:payment|invoice|refund|transaction|quotation|quote)';
     $complete='(?:paid|received|completed|refunded|settled|processed|approved|successful|confirmed|went\s+through|has\s+gone\s+through)';
     // Evaluate clauses independently so a conditional policy cannot excuse a later claim.
@@ -105,7 +107,7 @@ function crma14_payment_claim_safe($text){
 // Conversation semantics belong to the selected model, not a local dictionary.
 function crma121_history($s){
     global $wpdb;
-    $rows=$wpdb->get_results($wpdb->prepare('SELECT role,body FROM '.crma_table('messages')." WHERE session_id=%d AND customer=%d AND role IN ('user','agent') ORDER BY id DESC LIMIT 8",$s->id,$s->customer),ARRAY_A);
+    $rows=$wpdb->get_results($wpdb->prepare('SELECT role,body FROM '.crma_table('messages')." WHERE session_id=%d AND customer=%d AND role IN ('user','agent') ORDER BY id DESC LIMIT 16",$s->id,$s->customer),ARRAY_A);
     $out=[];foreach(array_reverse((array)$rows) as $row){$m=crma_decrypt($row['body']);if(is_string($m))$out[]=['role'=>$row['role']==='agent'?'assistant':'user','text'=>crma121_clip(crma121_redact($m),1000)];}return $out;
 }
 // Language-independent passage packaging with overlapping, boundary-aware chunks; ranking is separate.
@@ -177,6 +179,7 @@ function crma123_number_safe($reply,$intent,$sources=[]){
     $amount='(?:\p{N}+|(?<![\p{L}\p{M}])'.$words.'(?![\p{L}\p{M}]))';
     if(preg_match('~'.$amount.'.{0,45}'.$money.'|'.$money.'.{0,45}'.$amount.'~isu',$scan))return false;
     if(preg_match('~(?:ஆயிரம்|லட்சம்|கோடி|हजार|हज़ार|लाख|करोड़|ಸಾವಿರ|ಲಕ್ಷ|వేలు|లక్ష|ആയിരം|ലക്ഷം).{0,30}'.$money.'|'.$money.'.{0,30}(?:ஆயிரம்|லட்சம்|கோடி|हजार|हज़ार|लाख|करोड़|ಸಾವಿರ|ಲಕ್ಷ|వేలు|లక్ష|ആയിരം|ലക്ഷം)~isu',$scan))return false;
+    if(preg_match('~(?:ஆயிரம்|ஆயிரத்து|ஆயிர|லட்சம்|லட்சத்து|கோடி)[\p{L}\p{M}\s]{0,40}(?:ரூபாய்|ரூபா|ருபாய்)|(?:ரூபாய்|ரூபா|ருபாய்)[\p{L}\p{M}\s]{0,40}(?:ஆயிரம்|ஆயிரத்து|லட்சம்|லட்சத்து|கோடி)~u',$scan))return false;
     // Magnitudes such as "5 lakh" can be prices without a currency symbol. No short romanised homonyms ("do").
     if(preg_match('~'.$amount.'\s*(?:lakhs?|crores?|lakh|crore|லட்சம்|லட்ச|கோடி|लाख|करोड़|ಲಕ್ಷ|లక్ష|ലക്ഷം)(?![\p{L}\p{M}])~iu',$scan))return false;
     if(preg_match('~\b(?:costs?|charges?|priced|price|fee|pay|payment|budget|amount|total)\b\s*(?:(?:is|of|at|for|will\s+be|would\s+be|starts?\s+at|around|about|approximately)\s+){0,3}'.$amount.'~isu',$scan))return false;

@@ -1,3 +1,19 @@
+# CRM Agent 1.2.16 — requirements-first pricing (same-version rebuild) (staging candidate)
+
+The customer-facing agent must gather the full relevant project brief before using an approved rate. A model-selected rate marker is validated against exact visitor evidence and approved sources, then replaced in the same reply. Legacy public price cards and estimate UI are removed; verified private quotations remain separate records. No schema migration.
+
+The attached security audit identifies the database-held master key as a production blocker. This version does not migrate keys or customer data. Do not deploy for real customer data before the migration and credential rotation are completed and tested. See RELEASE-1.2.16.txt.
+
+Upload the complete source tree or the update bundle including the workflow. Use a validation-only commit; publish v1.2.16 only if it has not already been published and after required tests and review. An already published v1.2.16 tag must not be overwritten. For an existing v1.2.16 installation use a manual in-place ZIP replacement on staging and clear site caches.
+
+# CRM Agent 1.2.16 — unified knowledge library and QA remediation
+
+Documents, uploaded pricing references and approved fixed-price catalogue entries share one searchable, paginated Knowledge library. A single add area supports documents, ZIPs, manually approved fixed rates and approved pricing CSVs. Approved answers, Website import, Google Drive and Unanswered questions remain supplemental views. Existing document categories, service records, approval rules, and legacy URLs are retained. No database migration or modification to existing quotes is required.
+
+Publish only after CI has passed: push the changed files with a validation-only commit, then dispatch the release workflow for `v1.2.16`. The updater requires a strictly newer stable version, and published tags must not be overwritten.
+
+Historical notes follow.
+
 # CRM Agent 1.2.15 — approved pricing and language reliability
 
 Publish using exact commit message `Publish CRM Agent v1.2.15` after passing CI. The updater treats 1.2.15 as a new release. See crm-agent/RELEASE-1.2.15.txt for pricing row format and tests. Historical notes follow.

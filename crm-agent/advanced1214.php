@@ -46,7 +46,7 @@ function crma14_index_read($ec){
 }
 function crma14_all_sources(){
     global $wpdb;$stats=[];$docs=crma1214_documents($stats);
-    return crma121_sources('',[],$wpdb->get_results('SELECT id,question,answer FROM '.crma_table('knowledge').' ORDER BY id'),crma_catalogue()['services'],$docs);
+    return crma121_sources('',[],$wpdb->get_results('SELECT id,question,answer FROM '.crma_table('knowledge').' ORDER BY id'),crma_catalogue_ai(),$docs);
 }
 function crma14_lock($name,$seconds=90){
     global $wpdb;$token=time()+$seconds;
@@ -176,9 +176,38 @@ function crma14_sync_save($url,$enabled,$category){
     $config=['link'=>$link,'category'=>crma_doc_category($category),'generation'=>wp_generate_uuid4()];
     crma14_sync_write('crma14_sync_config',$config);delete_option('crma14_sync_state');crma14_advanced_schedule();return true;
 }
-function crma14_sync_new_job($config){
+// Bounded manifest of observed public files. Only a completed, error-free folder
+// scan can identify an absent listing; absence never revokes approval or deletes data.
+function crma14_sync_manifest($files){
+    $out=[];foreach((array)$files as $id=>$file){
+        $path=is_array($file)?($file['path']??''):$file;
+        if(!is_string($path)||$path==='')continue;
+        $out[$id]=crma121_clip($path,600);if(count($out)>=120)break;
+    }return $out;
+}
+function crma14_sync_reconcile(&$job){
+    $current=crma14_sync_manifest($job['files']??[]);$known=crma14_sync_manifest($job['known_files']??[]);
+    $incomplete=!empty($job['errors']);$job['scan_incomplete']=$incomplete;
+    $missing=$incomplete?crma14_sync_manifest($job['missing_files']??[]):$known;
+    // An observed file resolves an earlier warning even if other folders failed.
+    $job['missing_files']=array_diff_key($missing,$current);
+    // Preserve prior observations across retries; cap history independently from
+    // the current scan cap and explicitly disclose incomplete manifest history.
+    $all=$current+$known;$job['manifest_limited']=count($all)>120||!empty($job['manifest_limited']);
+    $job['known_files']=array_slice($all,0,120,true);
+}
+function crma14_sync_new_job($config,$previous=[]){
     $l=$config['link'];$job=['generation'=>$config['generation'],'phase'=>$l['kind']==='folder'?'scan':'import','queue'=>[],'visited'=>[],'files'=>[],'errors'=>[],'imports'=>[],'imported'=>0,'unchanged'=>0,'category'=>$config['category'],'started'=>time()];
-    if($l['kind']==='folder')$job['queue'][]=['id'=>$l['id'],'key'=>$l['key'],'path'=>'Watched folder','depth'=>0];
+    if($l['kind']==='folder'){
+        $job['queue'][]=['id'=>$l['id'],'key'=>$l['key'],'path'=>'Watched folder','depth'=>0];
+        if(($previous['generation']??'')===$config['generation']&&($previous['phase']??'')==='done'){
+            // Older saved jobs do not include manifests. Seed from their observed
+            // files, not an unrelated subscription or a guessed full listing.
+            $job['known_files']=crma14_sync_manifest($previous['known_files']??$previous['files']??[]);
+            $job['missing_files']=crma14_sync_manifest($previous['missing_files']??[]);
+            $job['manifest_limited']=!empty($previous['manifest_limited']);
+        }
+    }
     else{$job['files'][$l['id']]=['id'=>$l['id'],'key'=>$l['key'],'kind'=>$l['kind'],'name'=>'Watched file','path'=>'Watched file','status'=>'Ready'];$job['imports'][]=$l['id'];}
     return $job;
 }
@@ -210,10 +239,10 @@ function crma14_drive_sync_step(){
     $lock=crma14_lock('crma14_sync_lock');if(!$lock)return false;
     try{
         $job=crma14_sync_read('crma14_sync_state');if(($job['generation']??'')!==$config['generation'])$job=crma14_sync_new_job($config);
-        if(($job['phase']??'')==='done'){if(time()-($job['finished']??0)<86400)return true;$job=crma14_sync_new_job($config);}
+        if(($job['phase']??'')==='done'){if(time()-($job['finished']??0)<86400)return true;$job=crma14_sync_new_job($config,$job);}
         if($job['phase']==='scan'){
             crma1214_drive_job_scan($job);
-            if($job['phase']==='review'){$job['imports']=array_keys($job['files']);$job['phase']='import';}
+            if($job['phase']==='review'){crma14_sync_reconcile($job);$job['imports']=array_keys($job['files']);$job['phase']='import';}
         }elseif($job['phase']==='import'){
             if($job['imports']){
                 $id=array_shift($job['imports']);$file=$job['files'][$id];
@@ -244,6 +273,9 @@ function crma14_sync_ui(){
     crma_form('drive_watch');crma_field('drive_url','Public folder or file sharing link',$url,'url');crma_category_field($cfg['category']??'other');
     echo '<label><input type="checkbox" name="enabled" '.checked((bool)$link,true,false).'> Enable background sync</label>';crma_end('Save Drive subscription');
     if($link){echo '<p>Phase: '.esc_html($job['phase']??'Waiting').' · '.count($job['visited']??[]).' folders checked · '.(int)($job['imported']??0).' new or updated private references · '.(int)($job['unchanged']??0).' unchanged · '.count($job['imports']??[]).' remaining.</p>';if(!empty($job['last']))echo '<p>Last step: '.esc_html(gmdate('Y-m-d H:i:s',(int)$job['last'])).' UTC</p>'; $next=wp_next_scheduled('crma14_drive_tick');echo '<p>Next scheduled step: '.($next?esc_html(gmdate('Y-m-d H:i:s',$next).' UTC'):'Not scheduled').'</p>';
+        if(!empty($job['scan_incomplete']))echo '<p>Folder scan incomplete; no new missing-file conclusions were made. Previous data retained.</p>';
+        if(!empty($job['manifest_limited']))echo '<p>Historical file tracking reached its 120-file limit; missing-file reporting may be incomplete.</p>';
+        $missing=(array)($job['missing_files']??[]);if($missing){echo '<p>'.count($missing).' previously visible files are missing from a completed folder listing; existing references and approvals retained for owner review.</p><ul>';foreach(array_slice($missing,0,20,true) as $path)echo '<li>'.esc_html($path).'</li>';echo '</ul>';if(count($missing)>20)echo '<p>Showing the first 20 missing files.</p>';}
         foreach((array)($job['errors']??[]) as $e)echo '<p>'.esc_html($e).'</p>';crma_form('drive_watch_step');crma_end('Run next sync step');
     }echo '</section>';
 }

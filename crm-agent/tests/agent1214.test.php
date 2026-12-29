@@ -2,8 +2,11 @@
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 define('ABSPATH',__DIR__);
 function add_action(...$args){} function add_filter(...$args){}
-function get_option($k,$d=false){return $d;}
+function get_option($k,$d=false){global $opts14;return $opts14[$k]??$d;}
 function crma118_secret($id){return 'synthetic-key';}
+function crma118_fingerprint($id){return 'synthetic-finger-'.$id;}
+function crma122_chat_state($cfg){return ['external_ai'=>true,'provider'=>$cfg['provider']??''];}
+function crma_decrypt($s){return $s;}
 function wp_safe_remote_post($url,$args){global $http14,$req14;$req14=['url'=>$url,'body'=>json_decode($args['body'],true),'timeout'=>$args['timeout'],'redirection'=>$args['redirection']];return $http14;}
 function is_wp_error($r){return false;}
 function wp_remote_retrieve_response_code($r){return $r['code'];}
@@ -52,29 +55,40 @@ ck14(turn14('Mujhe poster chahiye.',$docs,$history)['reply']==='Poster design ka
 $queue=[envelope14('வணக்கம்',[],'Tamil','Tamil'),envelope14('Hello!')];
 $r=turn14('Hello',$docs,$history);
 ck14($r['reply']==='Hello!'&&$r['stats']['calls']===2,'wrong native script repaired in one extra request');
-$queue=[envelope14('We can help.',['d7p0'],'English','Latin',['price_request'=>true,'reference_excerpts'=>[['id'=>'d7p0','text'=>'Instagram artwork costs ₹2,500 including tax.']]])];
-$r=turn14('How much does Instagram artwork cost?',$docs);
-ck14($r['reply']==='We can help.'&&$r['excerpts'][0]['text']==='Instagram artwork costs ₹2,500 including tax.'&&$r['prices']===[],'exact approved document price and tax excerpt, not an auto quote');
+$brief='Instagram poster, three artworks, food promotion, next Friday. What is the price?';
+$evidence=['requirements_ready'=>true,'requirement_evidence'=>['deliverable'=>'Instagram poster','scope'=>'three artworks','purpose'=>'food promotion','timeline'=>'next Friday'],'price_request'=>true];
+$queue=[envelope14('For your project, the approved information is [[RATE:d7p0]]',['d7p0'],'English','Latin',$evidence+['reference_excerpts'=>[['id'=>'d7p0','text'=>'Instagram artwork costs ₹2,500 including tax.']]])];
+$r=turn14($brief,$docs);
+ck14($r['reply']==='For your project, the approved information is Instagram artwork costs ₹2,500 including tax.'&&$r['excerpts']===[]&&$r['prices']===[],'exact approved document price and tax inline after complete brief');
 $queue=[envelope14('We can help.',['d7p0'],'English','Latin',['reference_excerpts'=>[['id'=>'d7p0','text'=>'Instagram artwork costs ₹9,000.']]])];
 ck14(turn14('Price?',$docs,[],false)['reply']===null,'fabricated price excerpt rejected');
 $queue=[envelope14('We charge ₹9,000.',['d7p0'])];
 ck14(turn14('Price?',$docs,[],false)['reply']===null,'fabricated prose price rejected');
-// Synthetic pricing fixtures, not the live customer's pricing or documents.
-$priced=[['id'=>35,'title'=>'Reviewed rate sheet','text'=>"PRICE | Poster design | INR 1,234 per artwork | Indicative rate; confirm scope and applicable tax.\nPRICE | Website design | Starting from INR 23,450 per site | Scope dependent.\nPRICE | Campaign package | Up to INR 4,567 per month | Confirm scope.\nDelivery terms depend on project scope."]];
+// Synthetic pricing fixtures, not live customer data.
+$priced=[['id'=>35,'title'=>'Reviewed rate sheet','text'=>"PRICE | Poster design | INR 1,234 per artwork | Indicative rate; confirm scope and applicable tax.\nPRICE | Website design | Starting from INR 23,450 per site | Scope dependent.\nPRICE | Campaign package | Up to INR 4,567 per month | Confirm deliverables.\nDesign services."]];
 $ps=crma121_sources('',[],[],[],$priced);
-ck14(count($ps)===4&&$ps[0]['kind']==='reference_price'&&$ps[1]['rate']==='Starting from INR 23,450 per site'&&$ps[2]['rate']==='Up to INR 4,567 per month','structured reviewed rates preserve amount, unit and qualifiers');
+ck14(count($ps)===4&&$ps[0]['kind']==='reference_price'&&$ps[1]['rate']==='Starting from INR 23,450 per site'&&$ps[2]['rate']==='Up to INR 4,567 per month','structured rates preserve qualifications');
 ck14(crma1215_price_row('PRICE | Poster | INR 10 | https://example.test')===null,'structured price cannot inject payment link');
-$queue=[envelope14('Here is the listed rate.',['d35p0'],'English','Latin',['price_request'=>true])];
+$queue=[envelope14('What is the poster for?',[],'English','Latin',['intent'=>'clarify','price_request'=>true])];
 $r=turn14('How much is a poster?',$priced);
-ck14($r['reply']==='Here is the listed rate.'&&$r['excerpts'][0]['kind']==='price'&&$r['excerpts'][0]['text']==='Poster design — INR 1,234 per artwork | Indicative rate; confirm scope and applicable tax.'&&$r['prices']===[],'model-selected approved price displayed without copied amount or fixed quote');
-$queue=[envelope14('This is a given website rate.',['d35p1','d35p2'],'English','Latin',['price_request'=>true])];
-$r=turn14('Compare website and campaign package pricing.',$priced);
-ck14(count($r['excerpts'])===2&&strpos($r['excerpts'][0]['text'],'Starting from')!==false&&strpos($r['excerpts'][1]['text'],'Up to')!==false,'multiple price cards preserve conditions');
+ck14($r['reply']==='What is the poster for?'&&$r['prices']===[]&&$r['excerpts']===[],'price-only request clarifies and does not expose rate');
+$queue=[envelope14('The indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$evidence)];
+$r=turn14($brief,$priced);
+ck14($r['reply']==='The indicative rate is INR 1,234 per artwork (Indicative rate; confirm scope and applicable tax).'&&$r['excerpts']===[]&&$r['prices']===[],'approved amount and qualifiers embedded in single reply');
+$queue=[envelope14('The rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$evidence)];
+ck14(turn14('How much is a poster?',$priced,[],false)['reply']===null,'fabricated requirement evidence cannot release price');
+$queue=[envelope14('The rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$evidence)];
+ck14(turn14('How much is a poster?',$priced,[['role'=>'assistant','text'=>$brief]],false)['reply']===null,'assistant text cannot establish requirements');
+$queue=[envelope14('The rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$evidence)];
+ck14(strpos(turn14('What is the price?',$priced,[['role'=>'user','text'=>$brief]])['reply'],'INR 1,234')!==false,'user history establishes requirements');
+$queue=[envelope14('The rate is [[RATE:d35p1]].',['d35p0'],'English','Latin',$evidence)];
+ck14(turn14($brief,$priced,[],false)['reply']===null,'uncited price token rejected');
 $queue=[envelope14('We provide poster design.',['d35p0'])];
 ck14(turn14('Do you design posters?',$priced)['excerpts']===[],'no unsolicited price card');
-$queue=[envelope14('The rate is INR 1,234.',['d35p0'],'English','Latin',['price_request'=>true]),envelope14('See the listed artwork rate.',['d35p0'],'English','Latin',['price_request'=>true])];
+$queue=[envelope14('The rate is INR 1,234.',['d35p0'],'English','Latin',['price_request'=>true]),envelope14('What is your intended audience?',[],'English','Latin',['intent'=>'clarify'])];
 $r=turn14('What is the poster price?',$priced);
-ck14($r['stats']['calls']===2&&$r['reply']==='See the listed artwork rate.'&&count($r['excerpts'])===1,'price prose validation repaired without allowing unverified currency');
+ck14($r['stats']['calls']===2&&$r['reply']==='What is your intended audience?'&&$r['excerpts']===[],'early direct pricing rejected and repaired with a question');
+ck14(!crma14_links_safe('Go to evil . com',[])&&!crma14_payment_claim_safe('Your money reached us')&&!crma123_number_safe('இரண்டாயிரத்து ஐந்நூறு ரூபாய்','answer',[]),'PDF adversarial examples blocked by targeted filters');
 $queue=[envelope14('We design posters.',['d7p0']),envelope14('போஸ்டர் வடிவமைப்பில் உதவலாம்.',['d7p0'],'Tamil','Tamil')];
 $r=turn14('போஸ்டர் வடிவமைப்பு வேண்டும்.',$docs,[['role'=>'assistant','text'=>'We can help.']]);
 ck14($r['stats']['calls']===2&&$r['reply']==='போஸ்டர் வடிவமைப்பில் உதவலாம்.','native Tamil switch repairs incorrectly reported Latin language');
@@ -117,6 +131,16 @@ $out=crma14_embeddings(['provider'=>'gemini','model'=>'gemini-embedding-001'],['
 ck14($out===[$a]&&$req14['body']['requests'][0]['taskType']==='RETRIEVAL_QUERY'&&$req14['body']['requests'][0]['outputDimensionality']===768,'Gemini retrieval query embedding route');
 $http14=['code'=>200,'body'=>['embeddings'=>[['values'=>[1,2]]]]];
 ck14(crma14_embeddings(['provider'=>'gemini','model'=>'gemini-embedding-001'],['alpha'])===null,'malformed embedding response fails closed');
+// Ready index but query endpoint unavailable: use the same translated lexical
+// plan, then the final answer, with no fourth request or local language map.
+$semanticDocs=[];for($i=1;$i<=24;$i++)$semanticDocs[]=['id'=>$i,'title'=>'General reference '.$i,'text'=>str_repeat('Generic approved information. ',80)];
+$semanticDocs[]=['id'=>99,'title'=>'Reviewed price list','text'=>'PRICE | Poster design | INR 1,234 per artwork | Indicative listed rate; confirm scope.'];
+$semanticSources=crma121_sources('',[],[],[],$semanticDocs);$semanticIndex=[];foreach($semanticSources as $s)$semanticIndex[crma14_semantic_key($s)]=$a;
+$opts14=['crma14_embedding_enabled'=>['provider'=>'gemini','finger'=>'synthetic-finger-gemini'],'crma14_embedding_index'=>json_encode(['finger'=>'synthetic-finger-gemini','model'=>'gemini-embedding-001','items'=>$semanticIndex])];
+$http14=['code'=>503,'body'=>[]];$queue=[['terms'=>'poster design price','language'=>'Tamil','script'=>'Tamil','explicit'=>false,'target_is_english'=>false],envelope14('இது பட்டியல் விலை.',['d99p0'],'Tamil','Tamil',['price_request'=>true])];
+$r=turn14('சுவரொட்டி விலை என்ன?',$semanticDocs);
+ck14($r['reply']==='இது பட்டியல் விலை.'&&$r['stats']['calls']===3&&count($calls)===2&&$calls[0]['timeout']<=6&&$r['excerpts']===[]&&$r['prices']===[],'failed query embedding falls back to translated retrieval within three requests');
+$opts14=[];
 $src=[['id'=>'d1p0','kind'=>'document','title'=>'Guide','text'=>'Poster design'],['id'=>'d2p0','kind'=>'document','title'=>'Policy','text'=>'Delivery rules']];
 $idx=[crma14_semantic_key($src[0])=>$a,crma14_semantic_key($src[1])=>$b];
 $ranked=crma14_hybrid_rank($src,'delivery',[],$idx,$b);
@@ -130,6 +154,19 @@ $score=crma14_eval_score($cases[1],['answer'=>'English answer','sources'=>['d8p0
 ck14(!$score['pass']&&!$score['citation']&&!$score['script'],'benchmark detects wrong document and script');
 $job=crma14_sync_new_job(['link'=>['id'=>'root','key'=>'','kind'=>'folder'],'generation'=>'test','category'=>'other']);
 ck14($job['phase']==='scan'&&count($job['queue'])===1,'background folder subscription starts scan');
+$config=['link'=>['id'=>'root','key'=>'','kind'=>'folder'],'generation'=>'test','category'=>'other'];
+$old=['generation'=>'test','phase'=>'done','files'=>['still'=>['path'=>'Old/Still.txt'],'gone'=>['path'=>'Old/Gone.txt']]];
+$job=crma14_sync_new_job($config,$old);$job['files']=['still'=>['path'=>'Renamed/Still.txt'],'new'=>['path'=>'New.txt']];
+crma14_sync_reconcile($job);
+ck14(!$job['scan_incomplete']&&$job['missing_files']===['gone'=>'Old/Gone.txt']&&$job['known_files']['still']==='Renamed/Still.txt','complete scan reports previously observed missing file but retains its reference metadata');
+$job['phase']='done';$retry=crma14_sync_new_job($config,$job);$retry['files']=[];$retry['errors']=['Folder listing may be incomplete'];crma14_sync_reconcile($retry);
+ck14($retry['scan_incomplete']&&$retry['missing_files']===['gone'=>'Old/Gone.txt']&&isset($retry['known_files']['still']),'incomplete scan retains prior warning without declaring newly unseen files missing');
+$retry['phase']='done';$again=crma14_sync_new_job($config,$retry);$again['files']=['still'=>['path'=>'Renamed/Still.txt'],'new'=>['path'=>'New.txt'],'gone'=>['path'=>'Restored/Gone.txt']];crma14_sync_reconcile($again);
+ck14(!$again['missing_files']&&!$again['scan_incomplete'],'restored Drive file resolves warning');
+$different=crma14_sync_new_job(array_merge($config,['generation'=>'new-job']),$job);
+ck14(empty($different['known_files'])&&empty($different['missing_files']),'new Drive subscription never reuses unrelated manifest');
+$bounded=['files'=>[],'known_files'=>[],'errors'=>[]];for($i=0;$i<120;$i++){$bounded['files']['new'.$i]=['path'=>'Current/'.$i];$bounded['known_files']['old'.$i]='Prior/'.$i;}
+crma14_sync_reconcile($bounded);ck14(count($bounded['known_files'])===120&&count($bounded['missing_files'])===120&&$bounded['manifest_limited'],'Drive manifest and warnings bounded with explicit limit status');
 $job=crma14_sync_new_job(['link'=>['id'=>'file','key'=>'','kind'=>'document'],'generation'=>'test','category'=>'other']);
 ck14($job['phase']==='import'&&$job['imports']===['file'],'background file subscription starts download');
 if(crma14_ocr_supported()){

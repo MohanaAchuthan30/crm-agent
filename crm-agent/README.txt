@@ -1,5 +1,5 @@
 === CRM Agent ===
-Stable tag: 1.2.15
+Stable tag: 1.2.16
 Requires at least: 5.8
 Requires PHP: 7.4
 Developer: Mohana Achuthan
@@ -21,7 +21,7 @@ Setup:
 5. Configure Security: Turnstile keys are required to send verification codes.
    Set traffic limits and review business contact disclosure. Older conversations are kept unless you explicitly enable retention deletion and acknowledge the backup warning. A portion of the total AI budget is reserved for verified customers.
 6. Configure the widget under Deployment, enable and test it on staging.
-7. Test multilingual chat, prices, OTP and project access with real credentials.
+7. Test multilingual chat, incomplete and complete briefs, inline prices, OTP and project access with real credentials.
    No model names are shown in chat; no scripted conversational fallback.
 8. GitHub updater accepts only strictly newer stable versions; same version
    remediation requires a manual ZIP replacement. Never overwrite an immutable
@@ -29,5 +29,5 @@ Setup:
 
 Backups include reviewed CRM settings and Drive subscription. Restoration
 requires a reviewed staging migration. Uninstall retains data by default.
-See RELEASE-1.2.15.txt for revision details. This package is not a security
+See RELEASE-1.2.16.txt for revision details. This package is not a security
 certification; production use requires the release and live-account tests.

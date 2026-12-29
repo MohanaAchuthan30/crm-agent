@@ -1,0 +1,37 @@
+CRM Agent 1.2.16 (same-version rebuild) — staging candidate
+Pricing conversation:
+- AI gathers deliverable, scope/quantity, purpose/audience, timeline and relevant constraints; ask naturally for missing details. Existing visitor turns supply evidence, not assistant replies.
+- Price token is rejected without an explicit pricing request, complete model-assessed brief, four distinct exact visitor evidence spans and cited approved source.
+- Server substitutes exact reviewed rate, unit and conditions inside the AI sentence; no separate price or excerpt cards. Freeform approved document/FAQ price text must be exact. No invented quote or price calculation.
+- Public service selection no longer shows item prices or an estimate button. The legacy recommendation response no longer exposes totals. Verified private quotations and fixed-scope owner-enabled quotation workflow remain intact.
+- Longer recent history supports discovery. No schema modification.
+- Targeted checks for audit S4: spaced-dot common domain, money reached us, Tamil compound monetary wording. Not a comprehensive semantic safety guarantee.
+- AI evidence checks verify literal provenance, not semantic completeness; validate across real providers and languages before release.
+
+Security audit reviewed: CRM Agent 1.2.16 full report and improvement plan (28 Dec 2026).
+PRODUCTION BLOCKER S1 (High): Database stores master key beside encrypted records.
+Not fixed. Plan a separate migration: tested off-database key storage, backup and rollback,
+verify existing ciphertext and keyed hashes, delete old database key only after validation,
+rotate external credentials and revoke earlier copies. Never overwrite key or uninstall.
+S2: enforce GitHub MFA, protected tags, signed releases and independently verified release
+integrity before deployment (not configured here).
+S3: spike-triggered Turnstile and budget alerts pending.
+S4: targeted observed input patterns hardened; real-provider adversarial testing pending.
+S5: quotation scopes and unanswered-question logs still plaintext; encrypted migration pending.
+S6: OTP abuse monitoring/edge protection pending.
+S7: sessionStorage token protection via secure cookie and XSS testing pending.
+S8: require WordPress admin MFA, review secret/backup permissions; not configured here.
+Other: pasted-secret redaction, concurrent provider settings, backup restore tests, catalogue cap,
+localization, real email/Drive/AI/payment verification remain open.
+No claim that the audit's tests were rerun. This is not a production security certification.
+
+
+Original v1.2.16 changes:
+CRM Agent v1.2.16 — Unified knowledge library / QA candidate
+Date: 2026-12-28
+
+Knowledge: a single searchable list combines documents and fixed-price service records; type filters and bounded 10-item pagination. Upload files, add a fixed rate or import its approved CSV from a single add area. Legacy pricing URL loads the same knowledge library. Private reference approval remains distinct from immediately owner-approved fixed rates. Existing quotation snapshots are not rewritten.
+
+Council remediation: bounded Office extraction; SMTP destination-bound secret; HTTPS and WordPress-password reauthentication for backup export; Drive missing-file reporting; embedding-failure multilingual retrieval; public service pagination and exact-ID quotation selection; visible start CAPTCHA; token retention on transient restore failures; accepted unanswered messages remain visible without duplicate draft restoration.
+
+Verification: 82 static source checks, 56 JavaScript VM checks and JS syntax passed locally. PHP CLI and Chromium binaries are unavailable locally. GitHub CI must run PHP lint, document/security regression, responsive browser journeys and disposable WordPress database regression before publishing. New staging coverage includes mixed library queries, filters, pagination and immutable quotation snapshots. No live deployment in this turn. Additional pasted-secret redaction and concurrent provider-setting changes remain follow-up hardening items; this is not a security certification.

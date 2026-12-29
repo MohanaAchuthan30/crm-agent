@@ -8,7 +8,7 @@
 if (PHP_SAPI !== 'cli' || !defined('WP_CLI') || !WP_CLI || getenv('CRMA119_DISPOSABLE') !== 'YES') exit(1);
 global $wpdb;
 if (!function_exists('crma119_otp_allowed') || !crma_ready()) WP_CLI::error('Activate the current CRM Agent build first.');
-foreach (['customers','sessions','messages','quotes','payments','projects','otp','limits'] as $table) {
+foreach (['customers','sessions','messages','quotes','payments','projects','otp','limits','services'] as $table) {
     if ((int) $wpdb->get_var('SELECT COUNT(*) FROM '.crma_table($table)) !== 0) WP_CLI::error('Use an empty, disposable CRM installation.');
 }
 if (get_option('crma119_captcha_secret') || get_option('crma_smtp_secret') || get_option('crma_rzp_id')) WP_CLI::error('Do not use real credentials.');
@@ -180,7 +180,9 @@ try {
             crma119_test_assert(strpos($input,'Approved poster artwork')!==false&&strpos($input,'UPDATED-SYNTHETIC-REFERENCE')!==false&&strpos($input,'New Drive guide')===false,'updated approved document reached provider payload; unapproved refreshed Drive excluded');
             if(($data['message']??'')==='How much does poster artwork cost?'){
                 crma119_test_assert(strpos($input,'reference_price')!==false&&strpos($input,'INR 1,234 per artwork')!==false,'approved structured pricing reaches provider');
-                $response=wp_json_encode(['intent'=>'answer','reply'=>'Here is the listed artwork rate.','sources'=>['d'.$price_id.'p0'],'price_request'=>true,'language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
+                $response=wp_json_encode(['intent'=>'clarify','reply'=>'What is the artwork for?','sources'=>[],'price_request'=>true,'language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
+            }elseif(($data['message']??'')==='Instagram poster, three artworks, food promotion, next Friday. What is the price?'){
+                $response=wp_json_encode(['intent'=>'answer','reply'=>'The indicative rate is [[RATE:d'.$price_id.'p0]].','sources'=>['d'.$price_id.'p0'],'price_request'=>true,'requirements_ready'=>true,'requirement_evidence'=>['deliverable'=>'Instagram poster','scope'=>'three artworks','purpose'=>'food promotion','timeline'=>'next Friday'],'language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
             }else $response=wp_json_encode(['identity'=>strpos($input,'My name is Mira Rao')!==false?['name'=>'Mira Rao','business'=>'Cedar Studio']:[],'intent'=>'answer','reply'=>'We create poster artwork for Instagram campaigns. What format would you prefer?','sources'=>['d'.$doc_id.'p0'],'next_action'=>'enquiry','language'=>'English','script'=>'Latin','explicit'=>false,'target_is_english'=>true]);
         }else{
             crma119_test_assert(array_keys($data)===['message'],'language detector received current message alone');
@@ -210,7 +212,9 @@ try {
         [$status,$intro]=crma119_test_rest('chat',['message'=>'My name is Mira Rao, my business is Cedar Studio.','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
         crma119_test_assert($status===200&&$intro['route']==='ai','AI introduction persisted');
         [$status,$price_reply]=crma119_test_rest('chat',['message'=>'How much does poster artwork cost?','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
-        crma119_test_assert($status===200&&$price_reply['route']==='ai'&&$price_reply['answer']==='Here is the listed artwork rate.'&&$price_reply['reference_excerpts'][0]['kind']==='price'&&$price_reply['reference_excerpts'][0]['text']==='Poster artwork — INR 1,234 per artwork | Indicative rate; confirm scope and tax.'&&$price_reply['catalogue_prices']===[],'real REST route displays exact reviewed indicative rates without automatic quotation');
+        crma119_test_assert($status===200&&$price_reply['route']==='ai'&&$price_reply['answer']==='What is the artwork for?'&&$price_reply['reference_excerpts']===[]&&$price_reply['catalogue_prices']===[],'incomplete brief never displays a price');
+        [$status,$price_reply]=crma119_test_rest('chat',['message'=>'Instagram poster, three artworks, food promotion, next Friday. What is the price?','external_ai'=>true,'external_provider'=>'gemini'],$new['token']);
+        crma119_test_assert($status===200&&$price_reply['route']==='ai'&&strpos($price_reply['answer'],'INR 1,234 per artwork')!==false&&$price_reply['reference_excerpts']===[]&&$price_reply['catalogue_prices']===[],'complete brief returns approved price within AI bubble');
         $price_record=$wpdb->get_var("SELECT body FROM ".crma_table('messages')." WHERE role='agent' ORDER BY id DESC LIMIT 1");
         crma119_test_assert(strpos(crma_decrypt($price_record),'INR 1,234 per artwork')!==false,'displayed rate retained in encrypted history');
         [$status,$guide]=crma119_test_rest('guided',['kind'=>'enquiry','message'=>''],$new['token']);
@@ -267,6 +271,51 @@ try {
     crma119_test_assert(in_array($status,[400,401,409,429],true),'replay rejected with client error');
     [$status]=crma119_test_rest('chat',['message'=>'Synthetic privacy test'],$verified);
     crma119_test_assert($status===200,'verified conversation stored');
+    // The service catalogue can exceed one page. All amounts are synthetic;
+    // no customer-supplied amount or hidden page boundary may affect snapshots.
+    $service_ids=[];for($i=0;$i<102;$i++){
+        $title=$i===101?'Unique turquoise packaging fixture':'Synthetic catalogue item '.$i;
+        if(!$wpdb->insert(crma_table('services'),['title'=>$title,'description'=>'Synthetic approved scope','price'=>$i===101?25000:10000]))throw new RuntimeException('Catalogue fixture failed');
+        $service_ids[]=(int)$wpdb->insert_id;
+    }
+    $first=$service_ids[0];$late=$service_ids[101];
+    // Same knowledge library includes pricing and documents with separate record identities.
+    $wpdb->insert(crma_table('documents'),['title'=>'Unique turquoise packaging fixture — reference','body'=>crma_encrypt(wp_json_encode(['format'=>'crma-document-v1','text'=>'Synthetic private pricing reference','category'=>'pricing'])),'created'=>time()]);
+    $library_doc=(int)$wpdb->insert_id;
+    try{
+        $combined=crma_library_query('Unique turquoise packaging fixture','all',0);
+        crma119_test_assert($combined['count']===2&&count($combined['rows'])===2&&in_array('rate',array_column($combined['rows'],'kind'),true)&&in_array('document',array_column($combined['rows'],'kind'),true),'unified title search includes document and fixed price');
+        $rates=crma_library_query('Unique turquoise packaging fixture','rate',0);
+        $documents=crma_library_query('Unique turquoise packaging fixture','document',0);
+        crma119_test_assert($rates['count']===1&&(int)$rates['rows'][0]['id']===$late&&(int)$rates['rows'][0]['price']===25000&&$documents['count']===1&&(int)$documents['rows'][0]['id']===$library_doc,'library filters do not mix approval identities or fixed prices');
+        $last=crma_library_query('Synthetic catalogue item','rate',9999);
+        crma119_test_assert($last['count']===101&&$last['offset']===100&&count($last['rows'])===1,'unified library pagination clamps oversized offsets');
+    }finally{$wpdb->delete(crma_table('documents'),['id'=>$library_doc]);}
+    [$status,$page]=crma119_test_rest('catalogue',[],$verified);
+    crma119_test_assert($status===200&&count($page['services'])===100&&$page['next_cursor']===$service_ids[99],'public catalogue page one has bounded rows and next cursor');
+    [$status,$page2]=crma119_test_rest('catalogue',['cursor'=>$page['next_cursor']],$verified);
+    crma119_test_assert($status===200&&array_map('intval',array_column($page2['services'],'id'))===array_slice($service_ids,100)&&$page2['next_cursor']===null,'public catalogue page two includes late records without duplicates');
+    [$status]=crma119_test_rest('catalogue',['cursor'=>-1],$verified);
+    crma119_test_assert($status===400,'invalid catalogue cursor rejected');
+    $ai_services=crma_catalogue_ai();$ranked=crma1214_rank(crma121_sources('',[],[],$ai_services,[]),'turquoise packaging fixture','',[]);
+    crma119_test_assert(count($ai_services)===102&&$ranked[0]['id']==='s'.$late,'AI retrieval can rank approved service beyond oldest hundred');
+    [$status,$bundle]=crma119_test_rest('recommend',['service_ids'=>[$late,$first,$late],'budget'=>35000],$verified);
+    crma119_test_assert($status===200&&!isset($bundle['total'],$bundle['within_budget'])&&array_map('intval',array_column($bundle['items'],'id'))===[$first,$late],'recommendation queries selected IDs across pages, canonical order and deduplication');
+    [$status]=crma119_test_rest('recommend',['service_ids'=>[$late,$late+99999],'budget'=>35000],$verified);
+    crma119_test_assert($status===400,'recommendation rejects unknown IDs instead of partial totals');
+    $old_config=crma_cfg();update_option('crma_config',array_merge($old_config,['auto_quotes'=>true,'quote_terms'=>'Synthetic fixed scope','quote_days'=>7]),false);
+    try{
+        $request=['service_ids'=>[$late,$first],'budget'=>35000,'business'=>'Synthetic business','detail'=>'Synthetic catalogue request','fixed_scope'=>true];
+        [$status,$made]=crma119_test_rest('requirements',$request,$verified);
+        $qid=(int)($made['quote_id']??0);$snapshot=$wpdb->get_row($wpdb->prepare('SELECT scope,amount,status FROM '.crma_table('quotes').' WHERE id=%d',$qid));
+        crma119_test_assert($status===200&&$qid>0&&$snapshot&&(int)$snapshot->amount===35000&&$snapshot->status==='approved_unpaid'&&strpos($snapshot->scope,'Unique turquoise packaging fixture')!==false,'requirements generate immutable selected-ID quotation snapshot beyond first page');
+        $request['service_ids']=[$first,$late];[$status,$same]=crma119_test_rest('requirements',$request,$verified);
+        crma119_test_assert($status===200&&(int)$same['quote_id']===$qid,'reordered selected IDs retain request idempotency');
+        $wpdb->update(crma_table('services'),['price'=>99999],['id'=>$late]);
+        $unchanged=$wpdb->get_row($wpdb->prepare('SELECT scope,amount,status FROM '.crma_table('quotes').' WHERE id=%d',$qid));
+        crma119_test_assert($unchanged==$snapshot,'later catalogue changes do not alter saved quote');
+        $wpdb->delete(crma_table('quotes'),['id'=>$qid]);
+    }finally{update_option('crma_config',$old_config,false);foreach($service_ids as $id)$wpdb->delete(crma_table('services'),['id'=>$id]);}
     // Owner-created project uses an existing quote and the verified customer's ID.
     $customer=(int)$wpdb->get_var($wpdb->prepare('SELECT customer FROM '.crma_table('sessions').' WHERE token=%s',crma_hash($verified)));
     crma119_test_assert($customer>0,'verified customer ID present');

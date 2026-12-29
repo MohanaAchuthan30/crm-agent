@@ -1,15 +1,30 @@
 <?php
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 define('ABSPATH',__DIR__);
-$options=[];function get_option($k,$default=false){global $options;return $options[$k]??$default;}
+$options=[];$failed_option='';function get_option($k,$default=false){global $options;return $options[$k]??$default;}
+function update_option($k,$v,$autoload=null){global $options,$failed_option;if($k===$failed_option)return false;$options[$k]=$v;return true;}
+function delete_option($k){global $options;unset($options[$k]);return true;}function wp_json_encode($v){return json_encode($v);}
 function add_action(...$args){}function is_multisite(){return false;}function is_email($s){return filter_var($s,FILTER_VALIDATE_EMAIL)!==false;}
 function wp_parse_url($s){return parse_url($s);}function wp_http_validate_url($s){return preg_match('~^https://example\.test/~',$s)?$s:false;}
-function crma_decrypt($v){return $v;}function absint($v){return abs((int)$v);}
+function crma_encrypt($v){return 'test-encrypted:'.base64_encode($v);}function crma_decrypt($v){return strpos($v,'test-encrypted:')===0?base64_decode(substr($v,15),true):$v;}function absint($v){return abs((int)$v);}
 require __DIR__.'/../integrations.php';require __DIR__.'/../sources.php';require __DIR__.'/../payments.php';require __DIR__.'/../brand.php';require __DIR__.'/../analytics.php';
 $n=0;function ck($ok,$name){global $n;if(!$ok)throw new RuntimeException($name);$n++;echo "PASS $name\n";}
 ck(crma_smtp_valid('smtp.example.com',587,'user','owner@example.com'),'SMTP TLS settings');
 ck(!crma_smtp_valid('smtp.example.com',25,'user','owner@example.com'),'SMTP insecure port refused');
 ck(!crma_smtp_valid('127.0.0.1',587,'user','owner@example.com'),'SMTP IP literal refused');
+$options['crma_smtp']=['host'=>'smtp.example.com','port'=>587,'user'=>'owner','from'=>'owner@example.com'];$options['crma_smtp_secret']='synthetic-legacy-password';
+ck(crma_smtp_password()==='synthetic-legacy-password','legacy SMTP credential remains usable');$old=$options;
+ck(!crma_smtp_save('smtp.other.example',587,'owner','owner@example.com','')&&$options===$old,'empty password cannot transfer existing SMTP credential to another host');
+ck(!crma_smtp_save('smtp.example.com',465,'owner','owner@example.com','')&&$options===$old,'empty password cannot change SMTP port');
+ck(!crma_smtp_save('smtp.example.com',587,'other-user','owner@example.com','')&&$options===$old,'empty password cannot change SMTP username');
+ck(crma_smtp_save('SMTP.example.com',587,'owner','billing@example.com','')&&crma_smtp_password()==='synthetic-legacy-password','unchanged SMTP destination and edited sender retain password');
+ck(strpos(crma_decrypt($options['crma_smtp_secret']),'crma-smtp-v1:')===0,'saved legacy SMTP password migrated to encrypted destination-bound envelope');
+$old_config=$options['crma_smtp'];$old_cipher=$options['crma_smtp_secret'];
+ck(crma_smtp_save('smtp.other.example',587,'owner','owner@example.com','synthetic-new-password'),'new destination accepts explicitly entered new SMTP password');
+ck(crma_smtp_password()==='synthetic-new-password'&&crma_smtp_password($old_config,$options['crma_smtp_secret'])===''&&crma_smtp_password($options['crma_smtp'],$old_cipher)==='','mismatched SMTP endpoint and encrypted secret fail closed');
+$next_config=$options['crma_smtp'];$next_cipher=$options['crma_smtp_secret'];$options['crma_smtp_secret']=$old_cipher;
+ck(!crma_mail('owner@example.com','Synthetic test','No network call should be made'),'mismatched secret blocks SMTP send before mail transport');$options['crma_smtp_secret']=$next_cipher;
+$failed_option='crma_smtp';ck(!crma_smtp_save('smtp.third.example',587,'owner','owner@example.com','synthetic-third-password')&&$options['crma_smtp']===$next_config&&crma_smtp_password()==='synthetic-new-password','failed configuration write keeps previous destination and credential');$failed_option='';
 ck(crma_google_credential('{"type":"service_account","client_email":"a@example.com","private_key":"invalid"}')===null,'malformed Google private key refused');
 ck(crma_drive_id('https://drive.google.com/drive/folders/abcdefghijk')==='abcdefghijk','Drive folder link');
 ck(crma_drive_id('https://docs.google.com/document/d/abcdefghijk/edit')==='abcdefghijk','Google Docs link');

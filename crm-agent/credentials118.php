@@ -60,7 +60,8 @@ function crma118_mask($key){return $key===''?'Not saved':(strlen($key)>8?'••
 function crma118_secret($id){
     if($id==='legacy'){ $key=get_option('crma118_unassigned','');if(!$key&&!is_array(get_option('crma118_profiles',null))&&!isset(crma118_external()[crma_cfg()['provider']??'rules']))$key=get_option('crma_ai_key','');return crma_decrypt((string)$key);}
     if(isset(crma118_external()[$id]))return crma_decrypt((string)(crma118_profile($id)['key']??''));
-    $options=['rzp'=>'crma_rzp_secret','webhook'=>'crma_webhook_secret','smtp'=>'crma_smtp_secret','google'=>'crma_google_key','captcha'=>'crma119_captcha_secret'];
+    if($id==='smtp')return crma_smtp_password();
+    $options=['rzp'=>'crma_rzp_secret','webhook'=>'crma_webhook_secret','google'=>'crma_google_key','captcha'=>'crma119_captcha_secret'];
     if(!isset($options[$id]))return '';
     return crma_decrypt((string)get_option($options[$id],''));
 }

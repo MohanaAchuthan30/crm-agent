@@ -1,5 +1,6 @@
 <?php
 if(!defined('ABSPATH'))exit;
+const CRMA116_MAX_TEXT_BYTES=262144;
 // Strict ZIP subset: no filesystem extraction, ZIP64, encryption, links, nested archives or multipart archives.
 function crma_zip_entries($raw,$maxEntries=80,$maxTotal=12000000,$maxEntry=2000000){
  if(!is_string($raw)||strlen($raw)>6000000||strlen($raw)<22)throw new RuntimeException('Invalid archive size');
@@ -28,12 +29,20 @@ function crma116_text($raw){
  if(substr($raw,0,3)==="\xEF\xBB\xBF")$raw=substr($raw,3);
  if(in_array(substr($raw,0,2),["\xFF\xFE","\xFE\xFF"],true)&&function_exists('mb_convert_encoding'))$raw=mb_convert_encoding(substr($raw,2),'UTF-8',substr($raw,0,2)==="\xFF\xFE"?'UTF-16LE':'UTF-16BE');
  if(strpos($raw,"\0")!==false||!preg_match('//u',$raw))throw new RuntimeException('Invalid text encoding');
- if(strlen($raw)>262144)throw new RuntimeException('Extracted text exceeds 256 KiB; split document into sections');
+ if(strlen($raw)>CRMA116_MAX_TEXT_BYTES)throw new RuntimeException('Extracted text exceeds 256 KiB; split document into sections');
  return sanitize_textarea_field($raw);
 }
 function crma1214_file_types(){return ['txt','md','csv','tsv','json','pdf','docx','xlsx','pptx','odt','ods'];}
 function crma1214_metadata($path){foreach(explode('/',str_replace('\\','/',$path)) as $n)if(in_array(strtolower($n),['__macosx','.ds_store','thumbs.db','desktop.ini'],true)||strpos($n,'._')===0)return true;return false;}
 function crma116_xml($raw){if(!class_exists('DOMDocument')||preg_match('/<!\s*(DOCTYPE|ENTITY)/i',$raw))throw new RuntimeException('Office XML parser unavailable or unsafe');$d=new DOMDocument();if(!@$d->loadXML($raw,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING)||$d->doctype)throw new RuntimeException('Invalid Office XML');return $d;}
+// Check the expanded text BEFORE allocating concatenated strings. A short spreadsheet
+// can refer to the same large shared string thousands of times, even within one row.
+function crma116_append_text(&$text,$part,$separator=''){
+ if(strlen($text)+strlen($separator)+strlen($part)>CRMA116_MAX_TEXT_BYTES)throw new RuntimeException('Extracted text exceeds 256 KiB; split document into sections');
+ $text.=$separator;$text.=$part;
+}
+function crma116_append_line(&$text,&$line_count,$line){crma116_append_text($text,$line,$line_count>0?"\n":'');$line_count++;}
+function crma116_node_text($nodes){$text='';foreach($nodes as $node)crma116_append_text($text,$node->textContent);return $text;}
 function crma116_extract($raw,$ext){
  if(in_array($ext,['txt','md','csv','tsv','json'],true)){if($ext==='json'){json_decode($raw,true,64);if(json_last_error()!==JSON_ERROR_NONE)throw new RuntimeException('Invalid JSON');}return crma116_text($raw);}
  if($ext==='pdf'){if(substr($raw,0,5)!=='%PDF-')throw new RuntimeException('Invalid PDF');return !empty(crma_cfg()['pdf_extract'])?crma116_pdf_text($raw):'';}
@@ -43,12 +52,52 @@ function crma116_extract($raw,$ext){
  if($ext==='docx'&&!isset($a['word/document.xml']))throw new RuntimeException('Invalid Word file');if($ext==='xlsx'&&!isset($a['xl/workbook.xml']))throw new RuntimeException('Invalid spreadsheet');
  if($ext==='pptx'&&!isset($a['ppt/presentation.xml']))throw new RuntimeException('Invalid PowerPoint file');
  if(!class_exists('DOMDocument'))return '';
- $lines=[];
- if($ext==='pptx'){$names=array_keys($a);natsort($names);foreach($names as $n){if(!preg_match('~^ppt/slides/slide[0-9]+\.xml$~D',$n))continue;$x=crma116_xml($a[$n]);$xp=new DOMXPath($x);$lines[]=$n;foreach($xp->query('//*[local-name()="p"]') as $p){$line='';foreach($xp->query('.//*[local-name()="t"]',$p) as $t)$line.=$t->textContent;$lines[]=$line;}}}
- elseif(in_array($ext,['odt','ods'],true)){$x=crma116_xml($a['content.xml']);$xp=new DOMXPath($x);if($ext==='odt'){foreach($xp->query('//*[local-name()="p" or local-name()="h"]') as $p)$lines[]=$p->textContent;}else{foreach($xp->query('//*[local-name()="table"]') as $sheet){$lines[]=$sheet->getAttributeNS('urn:oasis:names:tc:opendocument:xmlns:table:1.0','name');foreach($xp->query('.//*[local-name()="table-row"]',$sheet) as $r){$cells=[];foreach($xp->query('./*[local-name()="table-cell"]',$r) as $c)$cells[]=$c->textContent;$lines[]=implode(' | ',$cells);}}}}
- elseif($ext==='docx'){$x=crma116_xml($a['word/document.xml']);$xp=new DOMXPath($x);foreach($xp->query('//*[local-name()="p"]') as $p){$line='';foreach($xp->query('.//*[local-name()="t"]',$p) as $t)$line.=$t->textContent;$lines[]=$line;}}
- else{$shared=[];if(isset($a['xl/sharedStrings.xml'])){$x=crma116_xml($a['xl/sharedStrings.xml']);$xp=new DOMXPath($x);foreach($xp->query('//*[local-name()="si"]') as $si){$s='';foreach($xp->query('.//*[local-name()="t"]',$si) as $t)$s.=$t->textContent;$shared[]=$s;}}foreach($a as $n=>$data){if(!preg_match('~^xl/worksheets/sheet[0-9]+\.xml$~D',$n))continue;$lines[]=$n;$x=crma116_xml($data);$xp=new DOMXPath($x);foreach($xp->query('//*[local-name()="row"]') as $r){$cells=[];foreach($xp->query('./*[local-name()="c"]',$r) as $c){$v=$xp->query('./*[local-name()="v"]',$c)->item(0);$value=$v?$v->textContent:'';$type=$c->getAttribute('t');if($type==='s')$value=$shared[(int)$value]??'';if($type==='inlineStr'){$value='';foreach($xp->query('.//*[local-name()="t"]',$c) as $t)$value.=$t->textContent;}$cells[]=$c->getAttribute('r').': '.$value;}$lines[]=implode(' | ',$cells);}}}
- return crma116_text(implode("\n",$lines));
+ $text='';$line_count=0;
+ if($ext==='pptx'){
+  $names=array_keys($a);natsort($names);
+  foreach($names as $n){
+   if(!preg_match('~^ppt/slides/slide[0-9]+\.xml$~D',$n))continue;
+   $x=crma116_xml($a[$n]);$xp=new DOMXPath($x);crma116_append_line($text,$line_count,$n);
+   foreach($xp->query('//*[local-name()="p"]') as $p)crma116_append_line($text,$line_count,crma116_node_text($xp->query('.//*[local-name()="t"]',$p)));
+  }
+ }elseif(in_array($ext,['odt','ods'],true)){
+  $x=crma116_xml($a['content.xml']);$xp=new DOMXPath($x);
+  if($ext==='odt'){
+   foreach($xp->query('//*[local-name()="p" or local-name()="h"]') as $p)crma116_append_line($text,$line_count,$p->textContent);
+  }else{
+   foreach($xp->query('//*[local-name()="table"]') as $sheet){
+    crma116_append_line($text,$line_count,$sheet->getAttributeNS('urn:oasis:names:tc:opendocument:xmlns:table:1.0','name'));
+    foreach($xp->query('.//*[local-name()="table-row"]',$sheet) as $r){
+     $line='';$cells=0;
+     foreach($xp->query('./*[local-name()="table-cell"]',$r) as $c)crma116_append_text($line,$c->textContent,$cells++?' | ':'');
+     crma116_append_line($text,$line_count,$line);
+    }
+   }
+  }
+ }elseif($ext==='docx'){
+  $x=crma116_xml($a['word/document.xml']);$xp=new DOMXPath($x);
+  foreach($xp->query('//*[local-name()="p"]') as $p)crma116_append_line($text,$line_count,crma116_node_text($xp->query('.//*[local-name()="t"]',$p)));
+ }else{
+  // Keep shared-string nodes rather than eagerly expanding every unused string.
+  // Bound the accumulated text both when resolving a cell and when joining rows.
+  $shared=null;$shared_xpath=null;
+  if(isset($a['xl/sharedStrings.xml'])){$shared_xml=crma116_xml($a['xl/sharedStrings.xml']);$shared_xpath=new DOMXPath($shared_xml);$shared=$shared_xpath->query('//*[local-name()="si"]');}
+  foreach($a as $n=>$data){
+   if(!preg_match('~^xl/worksheets/sheet[0-9]+\.xml$~D',$n))continue;
+   crma116_append_line($text,$line_count,$n);$x=crma116_xml($data);$xp=new DOMXPath($x);
+   foreach($xp->query('//*[local-name()="row"]') as $r){
+    $line='';$cells=0;
+    foreach($xp->query('./*[local-name()="c"]',$r) as $c){
+     $v=$xp->query('./*[local-name()="v"]',$c)->item(0);$value=$v?$v->textContent:'';$type=$c->getAttribute('t');
+     if($type==='s'){$index=(int)$value;$si=$shared&&$index>=0&&$index<$shared->length?$shared->item($index):null;$value=$si?crma116_node_text($shared_xpath->query('.//*[local-name()="t"]',$si)):'';}
+     if($type==='inlineStr')$value=crma116_node_text($xp->query('.//*[local-name()="t"]',$c));
+     crma116_append_text($line,$c->getAttribute('r'),$cells++?' | ':'');crma116_append_text($line,$value,': ');
+    }
+    crma116_append_line($text,$line_count,$line);
+   }
+  }
+ }
+ return crma116_text($text);
 }
 function crma116_archive_rows($raw,$category){$rows=[];foreach(crma_zip_entries($raw) as $path=>$data){$name=basename($path);if(crma1214_metadata($path))continue;$ext=strtolower(pathinfo($name,PATHINFO_EXTENSION));if(!in_array($ext,crma1214_file_types(),true))throw new RuntimeException('Archive contains unsupported files');$text=crma116_extract($data,$ext);$name=sanitize_file_name($name);if($name==='')throw new RuntimeException('Invalid file name');$rows[]=['title'=>substr($name,0,150).' [ZIP '.substr(hash('sha256',$data),0,16).']','payload'=>['format'=>'crma-document-v1','text'=>$text,'name'=>$name,'extension'=>$ext,'original'=>base64_encode($data),'category'=>$category,'source'=>'zip','digest'=>hash('sha256',$data)]];}if(!$rows)throw new RuntimeException('Empty archive');return $rows;}
 function crma116_import_zip($category){global $wpdb;$f=$_FILES['archive']??null;if(!is_array($f)||($f['error']??1)!==UPLOAD_ERR_OK||!is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name']))return false;$raw=file_get_contents($f['tmp_name'],false,null,0,6000001);try{$rows=crma116_archive_rows($raw,$category);}catch(Throwable $e){return false;}$t=crma_table('documents');if($wpdb->query('START TRANSACTION')===false)return false;try{foreach($rows as $r){if($wpdb->get_var($wpdb->prepare("SELECT id FROM $t WHERE title=%s LIMIT 1",$r['title'])))continue;if(!$wpdb->insert($t,['title'=>$r['title'],'body'=>crma_encrypt(wp_json_encode($r['payload'])),'created'=>time()]))throw new RuntimeException('Insert failed');}if($wpdb->query('COMMIT')===false)throw new RuntimeException('Commit failed');return true;}catch(Throwable $e){$wpdb->query('ROLLBACK');return false;}}
