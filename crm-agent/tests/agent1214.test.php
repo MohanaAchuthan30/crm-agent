@@ -24,7 +24,7 @@ function crma1213_public_import($link,$cat){return $link['id']==='file';}
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
 function sanitize_textarea_field($s){return trim($s);}
 function crma_provider_call($cfg,$prompt,$input,$key,&$detail,$tokens,&$usage=null){
-    global $queue,$calls;$calls[]=['input'=>json_decode($input,true),'provider'=>$cfg['provider'],'timeout'=>$cfg['request_timeout']??0];
+    global $queue,$calls;$calls[]=['input'=>json_decode($input,true),'provider'=>$cfg['provider'],'timeout'=>$cfg['request_timeout']??0,'prompt'=>$prompt];
     if(!$queue)throw new RuntimeException('Unexpected model request');
     $v=array_shift($queue);if(isset($v['error'])){$detail=$v['error'];return null;}
     $detail='Response received';$usage=['input_tokens'=>100,'output_tokens'=>30,'cached_tokens'=>50];return json_encode($v,JSON_UNESCAPED_UNICODE);
@@ -75,6 +75,35 @@ ck14($r['reply']==='What is the poster for?'&&$r['prices']===[]&&$r['excerpts']=
 $queue=[envelope14('The indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$evidence)];
 $r=turn14($brief,$priced);
 ck14($r['reply']==='The indicative rate is INR 1,234 per artwork (Indicative rate; confirm scope and applicable tax).'&&$r['excerpts']===[]&&$r['prices']===[],'approved amount and qualifiers embedded in single reply');
+// Reproduce the live two-turn poster conversation with a synthetic approved rate.
+// The previous validator rejected a provider's redundant exact structured excerpt.
+$liveBrief='I need 1 Instagram social media poster for a new food brand’s product launch, square 1080x1080, targeting young adults, with brand assets and text supplied, due next Friday. What is the listed rate for that scope?';
+$liveEvidence=['requirements_ready'=>true,'requirement_evidence'=>['deliverable'=>'Instagram social media poster','scope'=>'square 1080x1080','purpose'=>'targeting young adults','timeline'=>'next Friday'],'price_request'=>true];
+// The evidence spans must be distinct and non-overlapping.
+$liveHistory=[['role'=>'user','text'=>'What is your listed price for a social media poster?'],['role'=>'assistant','text'=>'Could you please let me know your desired service scope, target audience, timeline, and how many social media posters you need?']];
+$approvedRate='INR 1,234 per artwork';
+$expected='For your brief, the indicative rate is INR 1,234 per artwork (Indicative rate; confirm scope and applicable tax).';
+$queue=[envelope14('For your brief, the indicative rate is [[ rate : d35p0 ]].',['d35p0'],'English','Latin',$liveEvidence+['reference_excerpts'=>[['id'=>'d35p0','text'=>$approvedRate]]])];
+$r=turn14($liveBrief,$priced,$liveHistory);
+ck14($r['reply']===$expected&&$r['stats']['calls']===1&&$r['prices']===[]&&$r['excerpts']===[],'live-shaped poster brief: redundant exact structured excerpt and whitespace accepted without extra card');
+ck14(strpos($calls[0]['prompt'],'No markup, source IDs or raw source dumps.')===false&&strpos($calls[0]['prompt'],'For reference_price and service kinds ALWAYS omit reference_excerpts')!==false,'pricing prompt no longer contradicts required rate IDs');
+$queue=[envelope14('For your brief, the indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$liveEvidence+['reference_excerpts'=>['id'=>'d35p0','text'=>$approvedRate]])];
+ck14(turn14($liveBrief,$priced,$liveHistory)['reply']===$expected,'single excerpt object normalized without trusting model price');
+$queue=[envelope14('For your brief, the indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$liveEvidence+['reference_excerpts'=>[['id'=>'d35p0','text'=>'INR 9,999 per artwork']]])];
+$r=turn14($liveBrief,$priced,$liveHistory,false);
+ck14($r['reply']===null&&strpos($r['detail'],'Invalid pricing excerpt')!==false,'altered structured rate fails with specific diagnosis');
+$queue=[envelope14('For your brief, the indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$liveEvidence+['reference_excerpts'=>[['id'=>'d35p0','text'=>$approvedRate]]])];
+ck14(turn14('How much is one poster?',$priced,[],false)['reply']===null,'normalized structured excerpt cannot bypass requirements gate');
+$queue=[envelope14('For your brief, the indicative rate is [[RATE:Poster design]].',['d35p0'],'English','Latin',$liveEvidence),envelope14('For your brief, the indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$liveEvidence)];
+$r=turn14($liveBrief,$priced,$liveHistory);
+ck14($r['reply']===$expected&&$r['stats']['calls']===2&&strpos($calls[1]['prompt'],'Invalid pricing placeholder')!==false,'malformed token gets targeted one-request repair');
+$queue=[envelope14('For your brief, the indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$liveEvidence)];
+$r=turn14('Please confirm the indicative listed price for the single poster with the scope I provided.',$priced,array_merge($liveHistory,[['role'=>'user','text'=>$liveBrief]]));
+ck14($r['reply']===$expected,'live-shaped follow-up retrieves exact approved pricing using previous user brief');
+$queue=[envelope14('For your brief, the indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$liveEvidence+['reference_excerpts'=>[['id'=>'d35p0','text'=>$approvedRate],['id'=>'d35p0','text'=>$approvedRate]]])];
+ck14(turn14($liveBrief,$priced,$liveHistory,false)['reply']===null,'duplicate excerpt remains rejected');
+$queue=[envelope14('For your brief, the indicative rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$liveEvidence+['reference_excerpts'=>null])];
+ck14(turn14($liveBrief,$priced,$liveHistory)['reply']===$expected,'null optional excerpt accepted for server-owned rate');
 $queue=[envelope14('The rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$evidence)];
 ck14(turn14('How much is a poster?',$priced,[],false)['reply']===null,'fabricated requirement evidence cannot release price');
 $queue=[envelope14('The rate is [[RATE:d35p0]].',['d35p0'],'English','Latin',$evidence)];

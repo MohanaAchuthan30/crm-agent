@@ -95,22 +95,45 @@ function crma1217_requirements_ready($env,$current,$history){
 // A model can position a rate inside its own sentence but cannot invent or edit it.
 // No excerpt or amount is emitted unless the visitor's brief passes the evidence gate.
 function crma1217_inline_reply($env,$sources,$current,$history,&$reason){
-    $reason='Invalid inline pricing structure';
+    $reason='Invalid pricing JSON envelope (reply or sources field)';
     if(!is_array($env)||!is_string($env['reply']??null)||!is_array($env['sources']??null))return null;
     $reply=$env['reply'];$requested=$env['reference_excerpts']??[];
+    // Treat a single excerpt object as its equivalent one-item array. Null
+    // or omission is an empty optional field, never permission to give a rate.
+    if(is_array($requested)&&isset($requested['id'],$requested['text']))$requested=[$requested];
+    $reason='Invalid pricing excerpt list (expected at most three objects)';
     if(!is_array($requested)||count($requested)>3)return null;
     $by=[];foreach($sources as $s)$by[$s['id']]=$s;
     $exact=[];
     foreach($requested as $x){
+        $reason='Invalid pricing excerpt (must be exact, safe, and cited)';
         if(!is_array($x))return null;
         $id=$x['id']??null;$text=$x['text']??null;
-        if(!is_string($id)||isset($exact[$id])||!in_array($id,$env['sources'],true)||!isset($by[$id])||!in_array($by[$id]['kind'],['document','faq'],true)||!is_string($text)||strlen($text)<12||strlen($text)>600||strpos($by[$id]['text'],$text)===false||preg_match('~[<>]|\[redacted\]|\[sensitive value removed\]|\[payment number removed\]~iu',$text)||!crma14_links_safe($text,[])||!crma14_payment_claim_safe($text))return null;
+        if(!is_string($id)||isset($exact[$id])||!in_array($id,$env['sources'],true)||!isset($by[$id])||!in_array($by[$id]['kind'],['document','faq','reference_price','service'],true)||!is_string($text)||strlen($text)<1||strlen($text)>600||preg_match('~[<>]|\[redacted\]|\[sensitive value removed\]|\[payment number removed\]~iu',$text)||!crma14_links_safe($text,[])||!crma14_payment_claim_safe($text))return null;
+        $source=$by[$id];
+        // Some providers echo the structured rate or row as an excerpt. Accept
+        // only a literal approved value and NEVER render their copy; use the
+        // server-owned amount and qualifications instead.
+        if($source['kind']==='reference_price'){
+            $p=crma1215_price_row($source['text']);
+            if(!$p||(!in_array($text,[$p['rate'],$p['rate'].' ('.rtrim($p['note'],'.').')'],true)&&(strlen($text)<12||strpos($p['text'],$text)===false)))return null;
+        }elseif($source['kind']==='service'){
+            if(!preg_match('/^\d{1,10}\.\d{2}$/D',$source['price_inr']??'')||!in_array($text,[$source['price_inr'],'INR '.$source['price_inr']],true))return null;
+        }elseif(strlen($text)<12||strpos($source['text'],$text)===false)return null;
         $exact[$id]=$text;
     }
-    preg_match_all('/\[\[RATE:([a-z][a-z0-9]{0,30})\]\]/D',$reply,$matches);
-    $clean=preg_replace('/\[\[RATE:[a-z][a-z0-9]{0,30}\]\]/D','—',$reply);
+    // Normalize harmless whitespace and keyword case, not the source ID.
+    // No implicit source selection, arbitrary text substitution or price parsing.
+    $pattern='/\[\[[ \t]*(?i:RATE)[ \t]*:[ \t]*([a-z][a-z0-9]{0,30})[ \t]*\]\]/D';
+    preg_match_all($pattern,$reply,$matches);
+    $clean=preg_replace($pattern,'—',$reply);
+    $reason='Invalid pricing placeholder (use [[RATE:exact_source_id]])';
     if(!is_string($clean)||strpos($clean,'[[')!==false||strpos($clean,']]')!==false||stripos($clean,'RATE:')!==false)return null;
-    if(!$matches[0]){if($exact)return null;return ['clean'=>$clean,'reply'=>$reply];}
+    if(!$matches[0]){
+        $reason='Pricing excerpt has no matching inline rate placeholder';
+        if($exact)return null;
+        return ['clean'=>$clean,'reply'=>$reply];
+    }
     $reason='Price needs complete customer requirements and an explicit pricing request';
     if(count($matches[0])>3||count(array_unique($matches[1]))!==count($matches[1])||($env['intent']??'')!=='answer'||($env['price_request']??false)!==true||!crma1217_requirements_ready($env,$current,$history))return null;
     $reason='Price must match a cited approved source';
@@ -125,10 +148,13 @@ function crma1217_inline_reply($env,$sources,$current,$history,&$reason){
             $rate='INR '.$source['price_inr'];
         }elseif(isset($exact[$id])){$rate=$exact[$id];unset($exact[$id]);}
         else return null;
+        unset($exact[$id]); // any redundant validated structured excerpt is discarded
         $replacements[$matches[0][$i]]=$rate;
     }
+    $reason='Pricing excerpt has no matching inline rate placeholder';
     if($exact)return null;
     $final=strtr($reply,$replacements);
+    $reason='Expanded pricing response exceeds safety limits';
     if(strlen($final)>3000||!crma14_payment_claim_safe($final))return null;
     return ['clean'=>$clean,'reply'=>$final];
 }
@@ -187,8 +213,11 @@ function crma1214_generate($m,$rows,$services,$cfg,$history,$docs,&$detail,$auth
     $prompt=str_replace(
         'The server displays exact approved catalogue amounts separately when requested.',
         'The server inserts exact approved prices only inside your reply when the project brief is complete.',
-        str_replace('Never invent or state prices or payment completion in reply, including spelled-out amounts; use approved catalogue amounts or exact approved reference excerpts.', 'Never invent prices or claim payment completion. Use only validated rate placeholders for approved pricing after gathering requirements.', crma121_prompt())).'
-The latest visitor message determines language and register; match it, not earlier assistant replies. Return language (English label), script (Unicode script property or Mixed), explicit (boolean), target_is_english (boolean). Keep the conversation natural, normally one to three short sentences, one useful question at a time. Never give a rate just because a visitor asks for a listed price. First establish the actual deliverable, scope or quantity, purpose or audience, timeline and any service-specific constraints needed to price the project. Ask only for missing details; do not invent assumptions or ask again for facts already supplied. If no preference, the visitor must explicitly say so. Return requirements_ready (boolean; true only when the complete relevant brief is confirmed), requirement_evidence (object with deliverable, scope, purpose, timeline; each a different exact contiguous phrase from the latest visitor message or prior USER turns; never assistant messages, sources, or guessed facts). If the brief changes, reassess against the new brief. If incomplete, generate a helpful clarifying reply with no money, rate token, price excerpts or automatic quotation. If complete AND the visitor requested pricing, cite the matching approved reference_price or service ID, set price_request=true, and write [[RATE:sourceID]] exactly where the approved rate belongs in your natural reply. This is a placeholder, not a literal source ID to show the visitor. Use no amount elsewhere. Explain the amount is indicative and not a confirmed quote; scope and tax conditions must be respected. For an unstructured approved document or FAQ with a relevant exact price, include reference_excerpts [{"id":"cited source ID","text":"exact contiguous customer-facing excerpt, max 600 bytes including currency and conditions"}] and the same [[RATE:sourceID]] token in your reply. Never include reference_excerpts without a rate token. Never give a price unless you have enough information to determine that rate applies; if no approved rate applies, say so naturally and offer to request a custom quote. Do not calculate totals, discounts or taxes. No extra source cards. Keep non-price answers grounded and ordinary non-price numbers exactly cited. Return JSON only.';
+        str_replace(
+            ['Never invent or state prices or payment completion in reply, including spelled-out amounts; use approved catalogue amounts or exact approved reference excerpts.','No markup, source IDs or raw source dumps.'],
+            ['Never invent prices or claim payment completion. Use only validated rate placeholders for approved pricing after gathering requirements.','No markup or raw source dumps. Source IDs are allowed in the sources array and exact inline rate placeholders only.'],
+            crma121_prompt())).'
+The latest visitor message determines language and register; match it, not earlier assistant replies. Return language (English label), script (Unicode script property or Mixed), explicit (boolean), target_is_english (boolean). Keep the conversation natural, normally one to three short sentences, one useful question at a time. Never give a rate just because a visitor asks for a listed price. First establish the actual deliverable, scope or quantity, purpose or audience, timeline and any service-specific constraints needed to price the project. Ask only for missing details; do not invent assumptions or ask again for facts already supplied. If no preference, the visitor must explicitly say so. Return requirements_ready (boolean; true only when the complete relevant brief is confirmed), requirement_evidence (object with deliverable, scope, purpose, timeline; each a distinct, non-overlapping exact contiguous phrase from the latest visitor message or prior USER turns; for a quantity like "1 Instagram poster", use "1" for scope and "Instagram poster" for deliverable; never assistant messages, sources, or guessed facts). If the brief changes, reassess against the new brief. If incomplete, generate a helpful clarifying reply with no money, rate token, price excerpts or automatic quotation. If complete AND the visitor requested pricing, cite the matching approved reference_price or service ID, set price_request=true, and write [[RATE:sourceID]] exactly where the approved rate belongs in your natural reply. This is a placeholder, not a literal source ID to show the visitor. Use no amount elsewhere. Explain the amount is indicative and not a confirmed quote; scope and tax conditions must be respected. For an unstructured approved document or FAQ with a relevant exact price, include reference_excerpts [{"id":"cited source ID","text":"exact contiguous customer-facing excerpt, max 600 bytes including currency and conditions"}] and the same [[RATE:sourceID]] token in your reply. For reference_price and service kinds ALWAYS omit reference_excerpts or set it to []; those use server-owned rates and conditions. For document or FAQ pricing ALWAYS use the excerpt array; it is not needed for other facts. Never include reference_excerpts without a rate token. The ID in the token must exactly equal an ID in approved_sources and in your sources array; do not write the word sourceID literally, a title, or an amount inside the token. Example of FORMAT ONLY (not actual pricing or facts): if the approved reference_price ID is d123p0, reply might contain "For that scope, the indicative rate is [[RATE:d123p0]]." and sources ["d123p0"], reference_excerpts []. Use actual visitor evidence, actual supplied IDs, and your own wording instead of copying this example. Never give a price unless you have enough information to determine that rate applies; if no approved rate applies, say so naturally and offer to request a custom quote. Do not calculate totals, discounts or taxes. No extra source cards. Keep non-price answers grounded and ordinary non-price numbers exactly cited. Return JSON only.';
     $attempt=0;
     do{
         $raw=$call($prompt,$input,2048);
@@ -205,7 +234,7 @@ The latest visitor message determines language and register; match it, not earli
         }
         if($detail==='Response received')$detail='Invalid grounded response: '.($reply===null?$reason:(!$profile?'language profile':'writing script'));
         if($stats['calls']>=3||$attempt++||!(strpos($detail,'Invalid grounded response:')===0||in_array($detail,['Provider HTTP 502','Provider HTTP 503','Provider HTTP 504'],true)))break;
-        $prompt.=' Repair the previous response. Validator result: '.$detail.'. Return valid JSON. Never put money or unsupported numerals in reply. Never output a rate token until the full brief is confirmed with distinct exact visitor evidence. If incomplete, ask a natural clarifying question with no price or excerpt. If complete and pricing requested, use a cited [[RATE:sourceID]] token in the sentence. Match the most recent visitor message script, not prior responses; do not label a single-script turn Mixed to evade validation. Do not invent facts.';
+        $prompt.=' Repair the previous response. Validator result: '.$detail.'. Return valid JSON with reply as a string, sources as an array of exact supplied IDs, and reference_excerpts as [] unless using a document or FAQ price. For each structured rate use only [[RATE:exact_id]] in reply; never copy the amount, source row or title into that token. Never put money or unsupported numerals in reply. Never output a rate token until the full brief is confirmed with distinct exact visitor evidence. If incomplete, ask a natural clarifying question with no price or excerpt. If complete and pricing requested, use a cited [[RATE:sourceID]] token in the sentence. Match the most recent visitor message script, not prior responses; do not label a single-script turn Mixed to evade validation. Do not invent facts.';
     }while(true);
     return null;
 }

@@ -1,3 +1,9 @@
+# CRM Agent 1.2.18 — live pricing format remediation (staging candidate)
+
+Based on the validated and deployed 1.2.16 source. The old live diagnostic, Invalid grounded response: Invalid inline pricing structure, was too broad to identify the exact provider payload. This patch resolves conflicting prompt instructions, handles harmless format variants and redundant exact structured excerpts, and returns specific validation diagnoses without logging provider payloads. All prices remain server-owned and require the original requirements and citation gates.
+
+Use a validation-only commit, run the full GitHub Actions suite, then test against the same configured real provider on staging. Do not overwrite existing tags. The existing 1.2.16 deployment is unchanged by this package. See RELEASE-1.2.18.txt.
+
 # CRM Agent 1.2.16 — requirements-first pricing (same-version rebuild) (staging candidate)
 
 The customer-facing agent must gather the full relevant project brief before using an approved rate. A model-selected rate marker is validated against exact visitor evidence and approved sources, then replaced in the same reply. Legacy public price cards and estimate UI are removed; verified private quotations remain separate records. No schema migration.

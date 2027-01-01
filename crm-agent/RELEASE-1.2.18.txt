@@ -1,0 +1,10 @@
+CRM Agent 1.2.18 — live inline pricing compatibility
+30 December 2026
+- Resolves conflicting source-ID rules in the grounded AI prompt and clarifies exact response format with structured versus freeform price sources.
+- Normalizes only harmless whitespace/case in the RATE keyword; exact source IDs remain mandatory.
+- Supports a single excerpt object, null optional metadata and redundant exact structured excerpts, without using the model's amount. Server substitutes approved rate and qualifiers.
+- Specific diagnostics for malformed JSON, invalid excerpts, unmatched placeholders and expansion failure. No new raw provider/visitor payload logging.
+- Replays the live poster brief and follow-up in mock-provider regression fixtures. Rejects forged rates, missing requirements, duplicate excerpts, and malformed/unapproved rate tokens. Existing multilingual and verification tests retained.
+- No schema changes, no hard-coded conversational replies, no separate pricing cards.
+- Local environment has no PHP CLI. PHP/runtime/WordPress/browser/live-provider regression must pass before publishing; see test report.
+- The existing encryption-key-in-database production blocker and other unresolved audit findings documented in RELEASE-1.2.16.txt remain unchanged.
