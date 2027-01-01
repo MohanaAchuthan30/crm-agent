@@ -170,7 +170,10 @@ function crma1214_generate($m,$rows,$services,$cfg,$history,$docs,&$detail,$auth
     $sources=crma121_sources($m,$history,$rows,$services,$docs);
     $stats['passages']=count($sources);
     $call=function($prompt,$input,$max,$timeout_cap=15)use($cfg,$authorize,&$stats,&$detail,$start){
-        if($stats['calls']>=3||microtime(true)-$start>=20||($stats['calls']>0&&(!is_callable($authorize)||!$authorize()))){$detail='Provider request budget exhausted';return null;}
+        if($stats['calls']>=3||microtime(true)-$start>=20||($stats['calls']>0&&(!is_callable($authorize)||!$authorize()))){
+            // Preserve the precise validation failure if a bounded repair cannot run.
+            $detail=strpos((string)$detail,'Invalid grounded response:')===0?$detail.'; repair not attempted (provider request budget exhausted)':'Provider request budget exhausted';return null;
+        }
         $stats['calls']++;$t=microtime(true);
         // A bounded total deadline is apportioned across the requests.
         $local=$cfg;$local['request_timeout']=max(1,min(15,$timeout_cap,(int)floor(27-(microtime(true)-$start))));
