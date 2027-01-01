@@ -8,3 +8,5 @@ CRM Agent 1.2.18 — live inline pricing compatibility
 - No schema changes, no hard-coded conversational replies, no separate pricing cards.
 - Local environment has no PHP CLI. PHP/runtime/WordPress/browser/live-provider regression must pass before publishing; see test report.
 - The existing encryption-key-in-database production blocker and other unresolved audit findings documented in RELEASE-1.2.16.txt remain unchanged.
+
+2027-01-01 validation correction: Preserve the exact grounded-response rejection reason when a repair is prevented by the provider request budget. No authorization or request limit changed. Full validation run #29 passed; live provider behavior remains to be verified.
